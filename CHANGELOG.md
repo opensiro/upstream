@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- **Existing-composition check (PATCH, 2026-12-02):** Make the existing native-alternative comparison explicit: determine whether the target function can already be composed without source changes, route conflicting evidence to Index re-review, and isolate only missing links. Motivated by [oi maintainer feedback](https://github.com/egoist/oi/issues/8#issuecomment-7319315786) and [Filament](https://github.com/invertibleMatrix/filament/issues/8#issuecomment-7332496078). No new stage, prototype or mandatory test run.
+
 - **Unknown Roadmap target exclusion (PATCH, 2026-12-02):** Require accepted Index re-review before any Roadmap from `?`; exclude unknown target functions from selection and production case/publication preflight, without blocking resolved functions or rewriting historical records. Applies to explicit A/P experimental proposals as well.
 
 - **Experimental A/P Roadmap targets:** Explicit named opt-in local draft route with target-family/mode-preservation checks and Human/AI templates; C remains the unchanged default. Experimental drafts cannot pass production case/publication gates. See [experimental extension](docs/EXPERIMENTAL_ROADMAP_TARGETS.md).
