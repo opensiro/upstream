@@ -22,12 +22,99 @@ def repo(name, **changes):
     return data
 
 
+def valid_form(name="Feature / change request"):
+    return (f"name: {name}\ndescription: Propose a change\nbody:\n"
+            "  - type: textarea\n    id: problem\n    attributes:\n"
+            "      label: Problem\n    validations:\n      required: true\n")
+
+
 class PublicationDestinationTests(unittest.TestCase):
+    def test_feature_change_request_alias_requires_schema_and_native_fields(self):
+        entries = [{"name": "feature_request.yml", "type": "file"},
+                   {"name": "other.yml", "type": "file"}]
+        with patch.object(destination, "get_optional_file", return_value=valid_form()):
+            classified, contents = destination.classify_issue_templates(entries, AG2, "a"*40)
+        self.assertTrue(classified[0]["feature_request"])
+        self.assertFalse(classified[1]["feature_request"])
+        spec = feature_form_requirements(contents["feature_request.yml"])
+        self.assertEqual(spec["required_fields"], ["Problem"])
+        self.assertEqual(feature_form_payload_errors(spec, "Proposal", "### Problem\nObserved problem"), [])
+        self.assertIn("NATIVE_FEATURE_REQUIRED_FIELD_MISSING: Problem",
+                      feature_form_payload_errors(spec, "Proposal", "No heading"))
+
+    def test_malformed_yaml_form_not_treated_as_blank_or_feature(self):
+        entries = [{"name": "feature_request.yml", "type": "file"}]
+        for name in ("Feature Request", "Feature / change request", "Idea"):
+            form = valid_form(name).replace("description:", "about:")
+            with patch.object(destination, "get_optional_file", return_value=form):
+                classified, _ = destination.classify_issue_templates(entries, AG2, "a"*40)
+            item = classified[0]
+            self.assertTrue(item["feature_candidate"])
+            self.assertFalse(item["feature_request"])
+            self.assertIn("YAML_FORM_REQUIRED_KEY_MISSING: description", item["form_diagnostics"])
+            self.assertIn("YAML_FORM_UNSUPPORTED_TOP_LEVEL_KEY: about", item["form_diagnostics"])
+            self.assertIn("FEATURE_REQUEST_TEMPLATE_OR_CHANNEL_UNVERIFIED",
+                          route_errors(AG2, AG2, "original_issue", "feature_request",
+                                       repo(AG2), classified, None))
+            with patch.object(destination.subprocess, "run") as api:
+                self.assertFalse(destination.verify_blank_issue_route(
+                    AG2, "a"*40, entries, None, AG2, "a"*40))
+                api.assert_not_called()
+
+    def test_cli_malformed_form_reports_blocker_not_approval(self):
+        import contextlib
+        import io
+        import json
+        entries = [{"name": "feature_request.yml", "type": "file"}]
+        pin = "a"*40
+        form = valid_form().replace("description:", "about:")
+        out = io.StringIO()
+        with patch.object(sys, "argv", ["preflight", "--target", AG2,
+                                        "--original", AG2, "--kind", "original_issue"]), \
+             patch.object(destination, "gh_api", return_value=repo(AG2)), \
+             patch.object(destination, "pinned_head", return_value=pin), \
+             patch.object(destination, "resolve_issue_templates",
+                          return_value=(entries, None, AG2, pin)), \
+             patch.object(destination, "get_optional_file", return_value=form), \
+             contextlib.redirect_stdout(out):
+            self.assertEqual(destination.main(), 2)
+        result = json.loads(out.getvalue())
+        self.assertEqual(result["status"], "PUBLICATION_BLOCKED_DESTINATION")
+        self.assertEqual(result["blank_issue_route"]["status"], "NOT_VERIFIED")
+        self.assertIn("NATIVE_FEATURE_FORM_SCHEMA_UNVERIFIED", result["errors"])
+        self.assertIn("YAML_FORM_REQUIRED_KEY_MISSING: description",
+                      result["native_form_diagnostics"][0]["errors"])
+        self.assertNotIn("native_blank_issue", result)
+        self.assertNotIn("native_feature_form", result)
+        self.assertEqual(result["approval"], "REQUIRES_EXACT_CURRENT_CONVERSATION_OWNER_CONSENT")
+
+    def test_valid_yaml_omitted_by_graphql_does_not_enable_blank_route(self):
+        entries = [{"name": "feature_request.yml", "type": "file"}]
+        with patch.object(destination.subprocess, "run") as api:
+            self.assertFalse(destination.verify_blank_issue_route(
+                AG2, "a"*40, entries, None, AG2, "a"*40))
+            api.assert_not_called()
+
+    def test_unsupported_native_form_does_not_qualify(self):
+        entries = [{"name": "feature_request.yml", "type": "file"}]
+        cases = (
+            (valid_form().replace("textarea", "unknown"), "UNRECOGNIZED_FEATURE_FORM_FIELD"),
+            (valid_form().replace("description:", "unknown:"), "YAML_FORM_UNSUPPORTED_TOP_LEVEL_KEY"),
+            (valid_form().replace("description: Propose a change", "description: ''"), "YAML_FORM_REQUIRED_VALUE_UNVERIFIED"),
+            (valid_form() + "name: Feature Request\n", "YAML_FORM_DUPLICATE_TOP_LEVEL_KEY"),
+        )
+        for form, error in cases:
+            with patch.object(destination, "get_optional_file", return_value=form):
+                classified, _ = destination.classify_issue_templates(entries, AG2, "a"*40)
+            self.assertFalse(classified[0]["feature_request"])
+            self.assertTrue(any(x.startswith(error) for x in classified[0]["form_diagnostics"]))
+
+
     def test_inherited_feature_form_pins_owner_defaults(self):
         target, defaults = "agent-sh/keel", "agent-sh/.github"
         head, default_head = "a"*40, "b"*40
         entries = [{"name": "feature.yml", "type": "file"}]
-        form = ("name: Feature Request\nbody:\n  - type: textarea\n"
+        form = ("name: Feature Request\ndescription: Request a feature\nbody:\n  - type: textarea\n"
                 "    attributes:\n      label: Problem\n"
                 "    validations:\n      required: true\n")
         def optional_file(repo_name, path, ref):
@@ -77,7 +164,7 @@ class PublicationDestinationTests(unittest.TestCase):
                    {"name": "01-feature.yml", "type":"file"},
                    {"name": "02-feature.yml", "type":"file"}]
         with patch.object(destination,"get_optional_file",
-                          side_effect=["name: Bug Report", "name: Feature Request", "name: Feature request"]):
+                          side_effect=[valid_form("Bug Report"), valid_form("Feature Request"), valid_form("Feature request")]):
             classified, _ = destination.classify_issue_templates(entries,AG2,"a"*40)
         self.assertEqual([e["name"] for e in classified if destination.is_feature_template(e)],
                          ["01-feature.yml","02-feature.yml"])

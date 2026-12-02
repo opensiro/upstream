@@ -236,6 +236,32 @@ def resolve_issue_templates(target, source_head):
     return templates, config, source, ref
 
 
+def yaml_form_header_errors(text):
+    """Check a bounded subset of documented required top-level keys.
+
+    This is not a full YAML parser or proof of provider rendering. Ambiguous
+    syntax is unsupported rather than being treated as an absent form.
+    """
+    allowed = {"name", "description", "body", "title", "labels", "assignees",
+               "projects", "type"}
+    fields = {}
+    errors = []
+    for key, raw in re.findall(r"(?m)^([A-Za-z_][A-Za-z0-9_-]*):[ \t]*(.*)$", text):
+        if key in fields:
+            errors.append("YAML_FORM_DUPLICATE_TOP_LEVEL_KEY: " + key)
+        fields[key] = raw.strip()
+        if key not in allowed:
+            errors.append("YAML_FORM_UNSUPPORTED_TOP_LEVEL_KEY: " + key)
+    for key in ("name", "description", "body"):
+        if key not in fields:
+            errors.append("YAML_FORM_REQUIRED_KEY_MISSING: " + key)
+        elif key != "body" and fields[key] in ("", "''", '""', "null", "~"):
+            errors.append("YAML_FORM_REQUIRED_VALUE_UNVERIFIED: " + key)
+    if "body" in fields and fields["body"]:
+        errors.append("YAML_FORM_BODY_LAYOUT_UNSUPPORTED")
+    return errors
+
+
 def classify_issue_templates(templates, source, ref):
     if templates is None:
         return None, {}
@@ -251,18 +277,28 @@ def classify_issue_templates(templates, source, ref):
         template = get_optional_file(source, ".github/ISSUE_TEMPLATE/" + name, ref)
         if template is None:
             raise RuntimeError("ISSUE_TEMPLATE_CONTENT_UNVERIFIED")
-        if name.lower().endswith(".md"):
+        markdown = name.lower().endswith(".md")
+        if markdown:
             match = re.match(r"(?s)^---\n(.+?)\n---\n", template)
             header = match.group(1) if match else ""
         else:
             header = template
-        feature = bool(re.search(r"(?mi)^name:[ \t]*[\"']?feature[ \t]+request[\"']?[ \t]*$", header))
-        # Some maintainers call the canonical feature-request form "Idea".
-        # Require both the verified native form name and conventional filename;
-        # an arbitrary Idea form or a misleading filename alone is insufficient.
-        if not feature and re.fullmatch(r"feature[_-]request\.ya?ml", name, re.I):
-            feature = bool(re.search(r"(?mi)^name:[ \t]*[\"']?idea[\"']?[ \t]*$", header))
-        classified.append({**entry, "feature_request": feature})
+        candidate = bool(re.search(r"(?mi)^name:[ \t]*[\"']?feature[ \t]+request[\"']?[ \t]*$", header))
+        # Recognize these explicit names only on conventional feature-form
+        # filenames; neither a filename nor a missing API listing is proof.
+        if not candidate and re.fullmatch(r"feature[_-]request\.ya?ml", name, re.I):
+            candidate = bool(re.search(
+                r"(?mi)^name:[ \t]*[\"']?(?:idea|feature[ \t]*/[ \t]*change[ \t]+request)[\"']?[ \t]*$",
+                header))
+        diagnostics = [] if markdown else yaml_form_header_errors(template)
+        if candidate and not diagnostics and not markdown:
+            try:
+                feature_form_requirements(template)
+            except ValueError as exc:
+                diagnostics.append(str(exc))
+        classified.append({**entry, "feature_request": candidate and not diagnostics,
+                           "feature_candidate": candidate,
+                           "form_diagnostics": diagnostics})
         contents[name] = template
     return classified, contents
 
@@ -350,6 +386,23 @@ def main():
                 categories = get_categories(args.target)
             errors = route_errors(args.target, args.original, args.kind, args.purpose,
                                   repo, templates, config, categories, verified_blank_issue)
+            if args.kind == "original_issue":
+                proof["native_form_diagnostics"] = [
+                    {"path": ".github/ISSUE_TEMPLATE/" + e["name"],
+                     "feature_candidate": e["feature_candidate"],
+                     "errors": e["form_diagnostics"]}
+                    for e in templates or [] if e["form_diagnostics"]]
+                if any(e["feature_candidate"] and e["form_diagnostics"] for e in templates or []):
+                    errors.append("NATIVE_FEATURE_FORM_SCHEMA_UNVERIFIED")
+                if not verified_blank_issue and not any(is_feature_template(e) for e in templates or []):
+                    proof["blank_issue_route"] = {
+                        "status": "NOT_VERIFIED",
+                        "reason": "Existing, invalid, unsupported or restricted template evidence is not absence. "
+                                  "GraphQL issueTemplates can omit YAML forms. "
+                                  "No authenticated contributor-visible blank route is verified by this CLI.",
+                        "url": f"https://github.com/{args.target}/issues/new/choose",
+                        "provider_schema": "https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms",
+                        "provider_chooser": "https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository"}
             if args.kind == "original_issue" and not errors and verified_blank_issue:
                 proof["native_blank_issue"] = {
                     "url": f"https://github.com/{args.target}/issues/new",
