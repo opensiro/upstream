@@ -77,6 +77,11 @@ class SelectionTests(unittest.TestCase):
     def load(self):
         return load_index(FakeGitHub(), self.path, SHA)[1]
 
+    def test_unknown_functions_are_not_roadmap_targets(self):
+        self.assertEqual(hypotheses(["A", "A", "A", "?", "?", "?"]), {})
+        self.assertEqual(hypotheses(["A", "A", "A", "?", "—", "?"]), {"s4": 4})
+        self.assertEqual(hypotheses(["A", "?", "?", "?", "?", "?"]), {})
+
     def test_only_included_index_rankings_and_exact_pin(self):
         records = self.load()
         self.assertEqual(len(records), 2)

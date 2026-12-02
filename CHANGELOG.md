@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- **Unknown Roadmap target exclusion (PATCH, 2026-12-02):** Require accepted Index re-review before any Roadmap from `?`; exclude unknown target functions from selection and production case/publication preflight, without blocking resolved functions or rewriting historical records. Applies to explicit A/P experimental proposals as well.
+
 - **Experimental A/P Roadmap targets:** Explicit named opt-in local draft route with target-family/mode-preservation checks and Human/AI templates; C remains the unchanged default. Experimental drafts cannot pass production case/publication gates. See [experimental extension](docs/EXPERIMENTAL_ROADMAP_TARGETS.md).
 
 - **Native Idea feature-request form (PATCH, 2026-11-26):** Recognize a first-party YAML feature_request/feature-request form explicitly named Idea (Filament); retain declared-name checks, required fields, ambiguous-channel and exact consent gates. A filename alone or an unrelated Idea form does not establish a feature route.

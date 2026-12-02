@@ -211,7 +211,13 @@ def check_case_structure(case_dir: Path, *, experimental_target: str | None = No
 
 def check_publication_ready(case_dir: Path) -> list[str]:
     """Production C gate; experimental A/P cases always fail closed."""
-    return check_case_structure(case_dir)
+    errors = check_case_structure(case_dir)
+    receipt = case_dir / "roadmap.md"
+    if receipt.is_file():
+        target = re.search(r"(?m)^- Target transition:\s*S(?:1|2|3\*|3|4|5)=\?\s*->", receipt.read_text(encoding="utf-8"))
+        if target:
+            errors.append("ASSESSMENT_RE_REVIEW_REQUIRED: accepted target state is ?; no Roadmap from unresolved evidence")
+    return errors
 
 
 def main(argv: list[str] | None = None) -> int:
