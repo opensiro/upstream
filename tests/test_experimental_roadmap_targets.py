@@ -112,6 +112,13 @@ class ExperimentalRoadmapTests(unittest.TestCase):
         body, *_ = receipt("A", current="A", after="A")
         self.assertTrue(any("already established" in e for e in validate(body, experimental_target="A")))
 
+    def test_unknown_accepted_target_requires_index_re_review(self):
+        for target in ("A", "P"):
+            with self.subTest(target=target):
+                body, *_ = receipt(target, historical="?", current="—")
+                self.assertTrue(any("ASSESSMENT_RE_REVIEW_REQUIRED" in e
+                                    for e in validate(body, experimental_target=target)))
+
     def test_wrong_family_and_historical_mismatch(self):
         body, *_ = receipt("A")
         self.assertTrue(validate(body, experimental_target="P"))

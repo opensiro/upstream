@@ -90,6 +90,8 @@ def experimental_transition_errors(contents: str, target: str) -> list[str]:
     if not match or match[1] != match[3]:
         return errors + ["invalid experimental Target transition: same function required"]
     fn, before, _, after = match.groups()
+    if before == "?":
+        errors.append("ASSESSMENT_RE_REVIEW_REQUIRED: accepted target state is ?; no experimental Roadmap")
     vector = parse_vector(value(contents, "Accepted VSM vector") or "")
     if vector and vector[fn] != before:
         errors.append("Target transition disagrees with accepted historical VSM vector")
