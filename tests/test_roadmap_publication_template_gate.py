@@ -70,6 +70,10 @@ class RoadmapPublicationGateTests(unittest.TestCase):
         self.assertIn(needle, s)
         path.write_text(s.replace(needle, replacement, 1), encoding="utf-8")
 
+    def test_unknown_target_is_blocked_even_if_historical_case_is_readable(self):
+        self.edit("roadmap.md", "S4=— -> S4=C", "S4=? -> S4=C")
+        self.assertTrue(any("ASSESSMENT_RE_REVIEW_REQUIRED" in x for x in check_publication_ready(self.case)))
+
     def test_all_present_and_completed_template_pass(self):
         self.assertEqual(check_publication_ready(self.case), [])
 

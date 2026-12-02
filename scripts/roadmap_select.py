@@ -107,16 +107,17 @@ def hypotheses(vector):
     # S1=A alone already owns operations: no forced A->C upgrade by default.
     # S2 needs multiple actual S1 units/interference, which vector alone cannot
     # establish; a score of 1 is only a lead for whole-repository investigation.
-    if s2 in ("—", "?", "P"):
+    if s2 in ("—", "P"):
         result["s2"] = 1
-    if s2 in ("A", "A(P)", "C", "C(P)") and s3 in ("—", "?", "P"):
+    if s2 in ("A", "A(P)", "C", "C(P)") and s3 in ("—", "P"):
         result["s3"] = 4 if s3 == "—" else 3
-    if s3 in ("A", "A(P)", "C", "C(P)", "P") and audit in ("—", "?", "P"):
+    if s3 in ("A", "A(P)", "C", "C(P)", "P") and audit in ("—", "P"):
         result["s3star"] = 4 if s3 not in ("P",) else 3
-    if s3 in ("A", "A(P)", "C", "C(P)", "P") and s4 in ("—", "?", "P"):
+    if s3 in ("A", "A(P)", "C", "C(P)", "P") and s4 in ("—", "P"):
         result["s4"] = 4 if s3 not in ("P",) else 3
-    if s5 in ("—", "?", "P") and s3 in ("A", "A(P)", "C", "C(P)", "P"):
+    if s5 in ("—", "P") and s3 in ("A", "A(P)", "C", "C(P)", "P"):
         result["s5"] = 2
+    # Unknown accepted states are Index re-review leads, not Roadmap targets.
     # These are heuristics for a source-native investigation, not claims of lack.
     return result
 
