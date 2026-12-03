@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
 from aggregate import APIError, GitHub, api, REPOSITORY
+from gh_readonly_transport import GhReadOnlyTransport, DISCUSSION_QUERY, DISCUSSION_SEARCH_QUERY
 from roadmap_view import roadmap_view, read_text
 from publication_archive import discover_archive
 from roadmap_proposal_gate import (ACTIONS, BLOCKED, VERIFIED, GATE_ERRORS,
@@ -177,17 +178,7 @@ class ReadOnlyGitHub(GitHub):
 
     def discussion(self, repo, number):
         owner, name = repo.split("/", 1)
-        query = """query($owner:String!, $name:String!, $number:Int!) {
-          repository(owner:$owner, name:$name) {
-            discussion(number:$number) {
-              title body createdAt updatedAt author { login }
-              comments(first: 100) {
-                totalCount pageInfo { hasNextPage }
-                nodes { url body author { login } authorAssociation createdAt updatedAt }
-              }
-            }
-          }
-        }"""
+        query = DISCUSSION_QUERY
         data = self._query(query, {"owner": owner, "name": name, "number": number})
         item = (data.get("repository") or {}).get("discussion")
         if not isinstance(item, dict):
@@ -197,14 +188,7 @@ class ReadOnlyGitHub(GitHub):
     def discussion_search(self, repo, terms):
         """Bounded first-party Discussion enumeration, not a semantic classifier."""
         owner, name = repo.split("/", 1)
-        query = """query($owner:String!, $name:String!, $cursor:String) {
-          repository(owner:$owner, name:$name) {
-            discussions(first: 100, after:$cursor) {
-              totalCount pageInfo { hasNextPage endCursor }
-              nodes { number url title body updatedAt author { login } }
-            }
-          }
-        }"""
+        query = DISCUSSION_SEARCH_QUERY
         cursor = None
         rows = []
         seen = set()
@@ -233,6 +217,19 @@ class ReadOnlyGitHub(GitHub):
                 raise APIError(0, "GraphQL discussion cursor invalid")
             cursor = new_cursor
         raise APIError(0, "GraphQL discussion scan bound reached")
+
+
+class GhPublicationGitHub(ReadOnlyGitHub):
+    """Reuse the exact evidence/pagination logic with explicit CLI transport."""
+
+    def __init__(self):
+        self.transport = GhReadOnlyTransport()
+
+    def get(self, path):
+        return self.transport.get(path)
+
+    def _query(self, query, variables):
+        return self.transport.query(query, variables)
 
 
 def feedback_observation(client, repo, number, expected_count):
@@ -820,8 +817,11 @@ def main(argv=None):
     p.add_argument("--previous-report", type=Path,
                    help="approval-time JSON report; any changed evidence requires re-review")
     p.add_argument("--format", choices=["json"], default="json")
+    p.add_argument("--transport", choices=("http", "gh"), default="http",
+                   help="explicit read-only GitHub CLI transport (no token extraction or fallback)")
     a = p.parse_args(argv)
-    client = ReadOnlyGitHub(os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN"))
+    client = (GhPublicationGitHub() if a.transport == "gh" else
+              ReadOnlyGitHub(os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")))
     source_before = source_error = None
     if a.candidate_original and a.candidate_kind in ACTIONS:
         try:
