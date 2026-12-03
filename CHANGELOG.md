@@ -1,10 +1,22 @@
 # Upstream contribution-protocol changelog
 
-**Current integrated protocol:** [v0.18.3](VERSION) · [Versioning](VERSIONING.md) · [Migration](docs/MIGRATION.md).
+**Current integrated protocol:** [v0.19.0](VERSION) · [Versioning](VERSIONING.md) · [Migration](docs/MIGRATION.md).
 
 **Release authority:** [GitHub Releases](https://github.com/opensiro/upstream/releases) and immutable tags determine which protocol snapshots are published. The v0.17.0 owner-agreed bundle consolidates work since the previously published v0.13.0 baseline. Versions v0.14–v0.16 remain historical integrated main snapshots, not separately published releases.
 
 ## Unreleased
+
+No changes recorded after the v0.19.0 consolidation.
+
+## [0.19.0](changes/v0.19.0.md) — Source-aware Roadmap construction and verified publication
+
+**MINOR, 2026-12-03; owner-approved consolidation for integration.** Covers all merged protocol changes from the last verified published v0.18.2 tag through main commit [492447b](https://github.com/opensiro/upstream/commit/492447be724ec903e5fdb5b1591dc31df6863a6b). Includes the untagged integrated v0.18.3 [case-write and exact-payload repair](changes/v0.18.3.md). New opt-in experimental A/P routes and the publication-history/approval evidence loop introduce independent workflow changes, justifying MINOR under VERSIONING.md. No tag or GitHub Release is implied; publication requires separate exact owner authorization.
+
+- **Publication-history loop guard (MINOR, 2026-11-24):** [PR #110](https://github.com/opensiro/upstream/pull/110) adds a read-only projection of verified fork cases/events, bounded archive and native provider evidence, duplicate/overlap screening and approval-to-pre-POST fingerprint recheck. History coverage remains bounded; no automatic publication or new ledger. The later persisted-case gate and pagination repairs are listed below.
+- **Consolidated v0.18.3 PATCH:** [PR #92](https://github.com/opensiro/upstream/pull/92) and [PR #94](https://github.com/opensiro/upstream/pull/94) enforce complete canonical case templates and exact public fork/original Issue payloads. The historical v0.18.3 package is retained unchanged.
+- **Experimental scope correction:** the temporary organization-specific reference exception (#121) was reverted (#122), and #123 removed organization-specific links from the generic experiment. No exception to accepted Index admission is included.
+
+### Integrated Unreleased changes (25 entries)
 
 - **Parent-mode-aware Roadmap transitions (PATCH):** Permit exact production C(P) targets for S3/S4/S5 when a distinct parent mode is evidenced and preserved alongside C; require a parent-mode witness, synchronize the exact target in all case/public layers, and reject C/C(P) payload mismatch. Existing C receipts remain compatible; no new target command, regrade or authority.
 
@@ -56,7 +68,6 @@
 - **Public Roadmap pilot route (2026-11-22):** Link the owner-reviewed Upstream #93 Phase B evaluation and separate non-effective Organization #345 S5 decision proposal from the existing external-publication gate. Clarify original Issues, fork Issues and maintainer-directed Discussions as separate public action classes without enabling auto-publication.
 
 - **Original-Issue evidence key compatibility (2026-11-22):** The last-mile external payload validator now reads consistent legacy source-receipt Profile/Skills version field names as aliases, including the existing Cline case's Accepted Skills methodology version; missing or contradictory aliases still fail closed. Does not modify the canonical roadmap, Grade/Index assessment, external publication consent, or current protocol VERSION.
-
 
 ## [0.18.3](changes/v0.18.3.md) — Last-mile exact public Roadmap Issue template checks
 

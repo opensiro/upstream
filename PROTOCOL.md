@@ -1,4 +1,4 @@
-# Upstream contribution protocol — v0.18.3
+# Upstream contribution protocol — v0.19.0
 
 **Independent re-run intake:** [Roadmap cohort #58](https://github.com/opensiro/upstream/issues/58) is a candidate inventory, not an inherited verdict. Use [the fresh-chat prompt](docs/ROADMAP_INDEPENDENT_RERUN.md): current accepted Index/source-first six-function assessment, independent native Track A/B, scoped terminal verdict, then compare historical case. A partial/rate-limited inventory cannot certify total coverage. The owner's 2026-11-19 issue-queue activation supersedes automatic DORMANT/PAUSE bootstrap for authorized roadmap work; any later explicit owner PAUSE/STOP and exact public consent gates remain controlling.
 

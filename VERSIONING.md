@@ -34,6 +34,8 @@ An immutable Git tag `vX.Y.Z` may be created on the validated integration commit
 
 **Owner-requested v0.18.3 PATCH consolidation (2026-11-22):** The owner approved the v0.18.2 to v0.18.3 template-publication repair. It closes the demonstrated mismatch between a template-validated stored Human case and a different free-form public GitHub Issue, bundling the post-v0.18.2 canonical case-write guard (PR #92). This enforces existing rules; it does not introduce new demand, score, VSM eligibility, Index grades or outward-publication authority. Versioning remains reviewable via a PR; a tag/Release is a separate verified action.
 
+**Owner-agreed v0.19.0 MINOR consolidation (2026-12-03):** The owner approved preparing and merging the complete [v0.19.0 package](changes/v0.19.0.md), from the last verified published v0.18.2 tag through main commit 492447be724ec903e5fdb5b1591dc31df6863a6b, including the untagged integrated v0.18.3. Experimental opt-in A/P Roadmap routes and the new bounded publication-history/approval recheck obligation justify MINOR; all other integrated corrections are included. No backfill of v0.18.3, automatic regrade, delegated authority, or tag/Release publication is implied.
+
 ## GitHub Releases
 
 When an **owner-agreed** release is published, it must refer to a validated integration commit on this repository's default branch. Its immutable `vX.Y.Z` tag must match `VERSION`, `CHANGELOG.md`, and the corresponding `changes/vX.Y.Z.md` package at that commit. Release notes must describe the **protocol change** and explicitly disclose unfinished implementation, migration or outcome verification when applicable.
