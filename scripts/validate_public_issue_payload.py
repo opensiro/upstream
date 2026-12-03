@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from validate_capability_roadmap import value
 from aggregate import GitHub
+from gh_readonly_transport import GhReadOnlyTransport
 from roadmap_proposal_gate import (BLOCKED, VERIFIED, GATE_ERRORS, digest,
     review_evidence_sha256, verify_persisted_case)
 from preflight_publication_destination import (markdown_feature_template_requirements,
@@ -295,6 +296,8 @@ def main():
                    help="local structural preparation only; never an approval preview")
     p.add_argument("--history-report", type=Path,
                    help="fresh publication_history.py report for the exact committed candidate")
+    p.add_argument("--transport", choices=("http", "gh"), default="http",
+                   help="explicit read-only GitHub CLI transport (no token extraction or fallback)")
     a = p.parse_args()
     if a.render_fork:
         if a.kind != "fork":
@@ -341,7 +344,8 @@ def main():
             raise ValueError("--history-report required; use --draft-only for local preparation")
         report = json.loads(a.history_report.read_text(encoding="utf-8"))
         proof = verify_issue_approval_case(
-            GitHub(os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")), report,
+            (GhReadOnlyTransport() if a.transport == "gh" else
+             GitHub(os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN"))), report,
             a.kind, a.case_dir, a.repo, a.case_ref, title, body_bytes, a.source_head)
     except GATE_ERRORS as exc:
         print(BLOCKED + ": " + str(exc))

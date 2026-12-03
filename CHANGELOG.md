@@ -6,7 +6,7 @@
 
 ## Unreleased
 
-No changes recorded after the v0.19.0 consolidation.
+- **Read-only GitHub CLI transport (PATCH):** Add explicit `--transport gh` to the publication history and exact payload validators, delegating authentication to the configured GitHub CLI instead of handling credentials in agent command text. Preserve existing HTTP mode and all evidence, access, source, history and exact-consent gates; no automatic fallback or release bump.
 
 ## [0.19.0](changes/v0.19.0.md) — Source-aware Roadmap construction and verified publication
 
