@@ -230,8 +230,8 @@ def original_case_lineage_errors(receipt, original_repo, original_body):
     transition = value(receipt, "Target transition")
     if not transition:
         errors.append("canonical case target transition is missing")
-    elif (transition not in original_body and
-          transition.replace(" -> ", " → ") not in original_body):
+    elif not any(re.search(re.escape(t) + r"(?![\w(])", original_body)
+                 for t in (transition, transition.replace(" -> ", " → "))):
         errors.append("external proposal target differs from canonical case")
     return errors
 

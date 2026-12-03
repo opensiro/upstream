@@ -194,10 +194,14 @@ def validate(contents: str, *, experimental_target: str | None = None) -> list[s
             elif transition:
                 match = re.fullmatch(
                     r"S(1|2|3\*|3|4|5)=(—|\?|A|C|P|A\(P\)|C\(P\))\s*->\s*"
-                    r"S(1|2|3\*|3|4|5)=C", transition
+                    r"S(1|2|3\*|3|4|5)=(C(?:\(P\))?)", transition
                 )
                 if not match or match.group(1) != match.group(3):
-                    errors.append("invalid Target transition: same VSM function must target C")
+                    errors.append("invalid Target transition: same VSM function must target C or C(P)")
+                elif match.group(4) == "C(P)" and match.group(1) not in ("3", "4", "5"):
+                    errors.append("C(P) target is only valid for S3, S4 or S5")
+                elif match.group(4) == "C(P)" and not value(contents, "Parent mode witness"):
+                    errors.append("C(P) target requires Parent mode witness")
                 elif historical:
                     vector = parse_vector(historical)
                     if vector and vector.get("S" + match.group(1)) != match.group(2):

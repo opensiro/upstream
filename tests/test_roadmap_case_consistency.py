@@ -92,6 +92,33 @@ class CanonicalRoadmapCaseTests(unittest.TestCase):
         self.assertEqual(validate_case_dir(self.dir), [])
         self.assertEqual(parse_vector(VECTOR)["S3"], "A(P)")
 
+    def test_parent_preserving_target_is_valid_and_consistent(self):
+        for name in ("roadmap.md", "issue.md", "constructor-sufficiency.md"):
+            self.set_file(name, "S4=— -> S4=C", "S4=P -> S4=C(P)")
+        self.set_file("roadmap.md", VECTOR, VECTOR.replace("S4=—", "S4=P"))
+        self.set_file("issue.md", "| **S4 · Future adaptation** | — |",
+                      "| **S4 · Future adaptation** | P |")
+        self.set_file("roadmap.md", "- P2 optional: NONE",
+                      "- Parent mode witness: Human decides external update, binding returns to later operation; pinned native recipe and preservation test.\n- P2 optional: NONE")
+        self.assertEqual(validate_case_dir(self.dir), [])
+        self.set_file("issue.md", "S4=P -> S4=C(P)", "S4=P -> S4=C")
+        self.assertIn("issue.md Target transition disagrees with roadmap.md",
+                      validate_case_dir(self.dir))
+
+    def test_parent_target_requires_witness_and_eligible_function(self):
+        parent = PROPOSAL.replace(VECTOR, VECTOR.replace("S4=—", "S4=P")).replace(
+            "S4=— -> S4=C", "S4=P -> S4=C(P)")
+        self.assertIn("C(P) target requires Parent mode witness", validate(parent))
+        for fn in ("S1", "S2", "S3*"):
+            invalid = PROPOSAL.replace("S4=— -> S4=C", f"{fn}=A -> {fn}=C(P)")
+            self.assertIn("C(P) target is only valid for S3, S4 or S5", validate(invalid))
+        for fn in ("S3", "S4", "S5"):
+            baseline = parse_vector(VECTOR)[fn]
+            proposal = PROPOSAL.replace("S4=— -> S4=C", f"{fn}={baseline} -> {fn}=C(P)").replace(
+                "- P2 optional: NONE", "- Parent mode witness: Synthetic witness.\n- P2 optional: NONE")
+            self.assertEqual(validate(proposal), [])
+        self.assertEqual(validate(parent.replace("C(P)", "C")), [])
+
     def test_human_verdict_mismatch_is_rejected_not_silently_corrected(self):
         self.set_file("issue.md", "**Proposal-stage decision:** GO",
                       "**Proposal-stage decision:** NO_GO")
