@@ -101,6 +101,16 @@ class PublicIssuePayloadTests(unittest.TestCase):
         self.assertEqual(original_case_lineage_errors(
             receipt, "VoltAgent/voltagent", "Preserve S3=— → S3=C"), [])
 
+    def test_external_target_preserves_parent_modifier_exactly(self):
+        original = "VoltAgent/voltagent"
+        for target, wrong in (("C(P)", "C"), ("C", "C(P)")):
+            receipt = f"- Original repository: {original}\n- Target transition: S4=P -> S4={target}\n"
+            self.assertEqual(original_case_lineage_errors(receipt, original,
+                f"Proposed S4=P → S4={target}."), [])
+            self.assertIn("external proposal target differs from canonical case",
+                original_case_lineage_errors(receipt, original,
+                    f"Proposed S4=P -> S4={wrong}."))
+
     def test_external_without_canonical_identity_is_not_publishable(self):
         errors = original_case_lineage_errors("", "VoltAgent/voltagent", "S3=— -> S3=C")
         self.assertIn("external original destination differs from canonical case", errors)

@@ -90,9 +90,10 @@ may be appropriate to this project's goals. We welcome corrections to our interp
 selected after reviewing S1/S2/S3/S3*/S4/S5, and relevant maintainer preferences
 only if expressly documented; otherwise NOT_STATED].
 
-**Construction hypothesis:** [accepted historical `Sx=[state] → Sx=C`, one
+**Construction hypothesis:** [accepted historical `Sx=[state] → Sx=C` or `Sx=C(P)`, one
 function only]. This is a **proposed future constructor**, not a change to the
 accepted assessment or a claim that the feature is already shipped.
+For C(P), describe the distinct preserved parent decision/return mode, source evidence and compatibility test from the canonical receipt; do not imply simultaneous dual ownership or a new accepted grade.
 
 **Native building blocks:** [existing code/API, original Issue/PR decisions].
 **Minimal proposed addition:** [what first-party decision/feedback interface,

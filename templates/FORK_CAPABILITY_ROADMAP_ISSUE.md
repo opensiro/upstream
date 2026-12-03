@@ -65,7 +65,8 @@ Opensiro tests whether reusable VSM-informed organizational descriptions and con
 
 ## 2. Selected construction hypothesis and operator outcome
 
-**Target transition:** [Sx=[accepted historical state] -> Sx=C, or NO_QUALIFIED_C_TARGET — exact value from roadmap.md]. Do not default to S3 and do not claim a new Index classification.
+**Target transition:** [Sx=[accepted historical state] -> Sx=C or Sx=C(P), or NO_QUALIFIED_C_TARGET — exact value from roadmap.md]. Do not default to S3 and do not claim a new Index classification.
+For C(P), describe the distinct preserved parent decision/return mode, source evidence and compatibility test from the canonical receipt; do not imply simultaneous dual ownership or a new accepted grade.
 
 **Function-specific disturbance:** [Real source-supported or clearly HYPOTHETICAL operating/environmental condition requiring a choice].
 

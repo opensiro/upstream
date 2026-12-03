@@ -22,7 +22,8 @@ and again after committed SHA readback. External PR publication is separately ga
 
 **Source and mode boundary:** [Full current original HEAD, exact product/runtime entry point, distribution mode, purpose, environment, recursion and excluded adjacent dogfood/test/CI/governance surfaces. Reference pinned evidence and accepted historical Index from roadmap.md, not copied or silently regraded].
 
-**Target transition:** [Exact Sx=[historical state] -> Sx=C or NO_QUALIFIED_C_TARGET from roadmap.md]. If no target qualifies, explain source-backed six-function rationale and do NOT invent construction ports.
+**Target transition:** [Exact Sx=[historical state] -> Sx=C or Sx=C(P) or NO_QUALIFIED_C_TARGET from roadmap.md]. If no target qualifies, explain source-backed six-function rationale and do NOT invent construction ports.
+For C(P), describe the distinct preserved parent decision/return mode, source evidence and compatibility test from the canonical receipt; do not imply simultaneous dual ownership or a new accepted grade.
 
 **Six-function dependencies (S1/S2/S3/S3*/S4/S5):** [Use the **six dispositions in roadmap.md** to name only concrete interactions/constraints that affect this selected construction: operating units, coordination, management, independent audit, adaptation and identity/parent rights. S1 and S3* are eligible primary targets when justified, not only S2/S3/S4/S5. Do not equate repository co-location with in-boundary ownership].
 
