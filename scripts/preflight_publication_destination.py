@@ -24,7 +24,7 @@ def is_feature_template(entry):
     return "feature" in name and "request" in name
 
 
-def route_errors(target, original, kind, purpose, repo, templates=None, config=None, categories=None, verified_blank_issue=False):
+def route_errors(target, original, kind, purpose, repo, templates=None, config=None, categories=None, verified_blank_issue=False, malformed_blank=None):
     """Pure fail-closed route predicate. Pass first-party GitHub snapshots, not guesses."""
     errors = []
     if not REPO.fullmatch(target) or not REPO.fullmatch(original):
@@ -51,6 +51,9 @@ def route_errors(target, original, kind, purpose, repo, templates=None, config=N
         if kind == "original_issue":
             if verified_blank_issue is True and not templates and config is None:
                 pass  # Verified effective absence, not an unknown response.
+            elif (malformed_blank and config is None and templates
+                  and malformed_blank.get("status") == "VERIFIED_VIEWER_BLANK_WITH_MALFORMED_FORMS"):
+                pass  # Separately verified provider permission; retain source-form requirements.
             elif templates is None:
                 errors.append("ISSUE_CHANNEL_EVIDENCE_UNVERIFIED")
             else:
@@ -331,6 +334,90 @@ def verify_blank_issue_route(target, original_pin, templates, config, source, re
             and ((repo.get("defaultBranchRef") or {}).get("target") or {}).get("oid") == original_pin)
 
 
+MALFORMED_ABOUT_ERRORS = {
+    "YAML_FORM_UNSUPPORTED_TOP_LEVEL_KEY: about",
+    "YAML_FORM_REQUIRED_KEY_MISSING: description",
+}
+
+
+def verify_malformed_form_blank_route(target, pin, raw_templates, templates, contents,
+                                      config, source, ref):
+    """Narrow fallback, not general YAML recovery or authority to publish.
+
+    Only the known about-for-description defect is eligible; preserve the
+    unique feature form's supported native fields. Any other ambiguity blocks.
+    GitHub's authenticated viewer-specific flags, not issueTemplates alone,
+    are the positive evidence of permission to create a blank Issue.
+    """
+    if config is not None or not templates or source != target or ref != pin:
+        return None
+    if len(raw_templates or []) != len(templates):
+        return None
+    candidates = [e for e in templates if e.get("feature_candidate")]
+    if len(candidates) != 1:
+        return None
+    for entry in templates:
+        if (not entry["name"].lower().endswith((".yaml", ".yml"))
+                or set(entry.get("form_diagnostics", [])) != MALFORMED_ABOUT_ERRORS):
+            return None
+        try:
+            feature_form_requirements(contents[entry["name"]])
+        except ValueError:
+            return None
+    # Do not silently ignore alternate legacy templates, chooser config,
+    # inherited community rules, or a redirect to another channel.
+    for path in (".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/config.yaml",
+                 ".github/ISSUE_TEMPLATE.md", "ISSUE_TEMPLATE.md", "docs/ISSUE_TEMPLATE.md"):
+        if get_optional_file(target, path, pin) is not None:
+            return None
+    defaults = target.split("/", 1)[0] + "/.github"
+    if defaults == target:
+        return None
+    try:
+        # A visible default community repository requires further review;
+        # this narrow fallback never assumes its rules are irrelevant.
+        gh_api("repos/" + defaults)
+    except RuntimeError as error:
+        if "404" not in str(error) and "Not Found" not in str(error):
+            raise
+    else:
+        return None
+    owner, name = target.split("/", 1)
+    query = ("query($owner:String!,$name:String!){viewer{login}"
+             "repository(owner:$owner,name:$name){nameWithOwner hasIssuesEnabled "
+             "isBlankIssuesEnabled viewerCanCreateIssues issueCreationPolicy "
+             "issueTemplates{name filename} defaultBranchRef{target{oid}}}}")
+    call = subprocess.run(
+        ["gh", "api", "graphql", "-f", f"query={query}",
+         "-f", f"owner={owner}", "-f", f"name={name}"],
+        text=True, capture_output=True, check=False)
+    if call.returncode:
+        raise RuntimeError("VIEWER_BLANK_ISSUE_PERMISSION_READ_FAILED")
+    result = json.loads(call.stdout)
+    data = result.get("data") or {}
+    repo = data.get("repository") or {}
+    viewer = (data.get("viewer") or {}).get("login")
+    if result.get("errors") or repo.get("nameWithOwner") != target or not viewer:
+        raise RuntimeError("VIEWER_BLANK_ISSUE_PERMISSION_UNVERIFIED")
+    if not (repo.get("hasIssuesEnabled") is True
+            and repo.get("viewerCanCreateIssues") is True
+            and repo.get("isBlankIssuesEnabled") is True
+            and repo.get("issueCreationPolicy") == "ALL"
+            and repo.get("issueTemplates") == []
+            and ((repo.get("defaultBranchRef") or {}).get("target") or {}).get("oid") == pin):
+        return None
+    entry = candidates[0]
+    return {"status": "VERIFIED_VIEWER_BLANK_WITH_MALFORMED_FORMS",
+            "publisher": viewer, "source_head": pin, "repository": target,
+            "isBlankIssuesEnabled": True, "viewerCanCreateIssues": True,
+            "issueCreationPolicy": "ALL",
+            "graphql_issueTemplates": [],
+            "source_form": ".github/ISSUE_TEMPLATE/" + entry["name"],
+            "source_form_requirements": feature_form_requirements(contents[entry["name"]]),
+            "source_form_not_valid_provider_form": True,
+            "url": f"https://github.com/{target}/issues/new"}
+
+
 def get_categories(repo):
     owner, name = repo.split("/", 1)
     query = ("query($owner:String!,$name:String!){repository(owner:$owner,name:$name)"
@@ -368,13 +455,18 @@ def main():
             repo = gh_api("repos/" + args.target)
             templates = config = categories = None
             verified_blank_issue = False
+            malformed_blank = None
             if args.kind == "original_issue":
                 original_pin = pinned_head(args.target, repo.get("default_branch"))
                 templates, config, template_repo, ref = resolve_issue_templates(
                     args.target, original_pin)
                 verified_blank_issue = verify_blank_issue_route(
                     args.target, original_pin, templates, config, template_repo, ref)
+                raw_templates = templates
                 templates, template_contents = classify_issue_templates(templates, template_repo, ref)
+                malformed_blank = verify_malformed_form_blank_route(
+                    args.target, original_pin, raw_templates, templates, template_contents,
+                    config, template_repo, ref)
                 proof["issue_template_source"] = {
                     "repository": template_repo, "commit": ref,
                     "inherited": template_repo != args.target,
@@ -385,24 +477,40 @@ def main():
             elif args.kind == "original_discussion":
                 categories = get_categories(args.target)
             errors = route_errors(args.target, args.original, args.kind, args.purpose,
-                                  repo, templates, config, categories, verified_blank_issue)
+                                  repo, templates, config, categories, verified_blank_issue, malformed_blank)
             if args.kind == "original_issue":
                 proof["native_form_diagnostics"] = [
                     {"path": ".github/ISSUE_TEMPLATE/" + e["name"],
                      "feature_candidate": e["feature_candidate"],
                      "errors": e["form_diagnostics"]}
                     for e in templates or [] if e["form_diagnostics"]]
-                if any(e["feature_candidate"] and e["form_diagnostics"] for e in templates or []):
+                if not malformed_blank and any(e["feature_candidate"] and e["form_diagnostics"] for e in templates or []):
                     errors.append("NATIVE_FEATURE_FORM_SCHEMA_UNVERIFIED")
-                if not verified_blank_issue and not any(is_feature_template(e) for e in templates or []):
+                if not malformed_blank and not verified_blank_issue and not any(is_feature_template(e) for e in templates or []):
                     proof["blank_issue_route"] = {
                         "status": "NOT_VERIFIED",
                         "reason": "Existing, invalid, unsupported or restricted template evidence is not absence. "
                                   "GraphQL issueTemplates can omit YAML forms. "
-                                  "No authenticated contributor-visible blank route is verified by this CLI.",
+                                  "No eligible authenticated contributor-visible blank route was verified.",
                         "url": f"https://github.com/{args.target}/issues/new/choose",
                         "provider_schema": "https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms",
                         "provider_chooser": "https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository"}
+            if args.kind == "original_issue" and malformed_blank:
+                proof["blank_issue_route"] = malformed_blank
+                spec = malformed_blank["source_form_requirements"]
+                proof["issue_template_source"]["template_url"] = (
+                    f"https://github.com/{template_repo}/blob/{ref}/"
+                    + malformed_blank["source_form"])
+                proof["human_signoff_requires_real_review"] = any(
+                    re.search(r"(?i)human", v) for v in spec["required_checkboxes"])
+                if bool(args.title_file) != bool(args.body_file):
+                    errors.append("TITLE_AND_BODY_REQUIRED_TOGETHER")
+                elif args.title_file and args.body_file:
+                    from pathlib import Path
+                    title, body = Path(args.title_file).read_text(), Path(args.body_file).read_text()
+                    if not title.strip() or not body.strip():
+                        errors.append("BLANK_ISSUE_TITLE_OR_BODY_MISSING")
+                    errors.extend(feature_form_payload_errors(spec, title, body))
             if args.kind == "original_issue" and not errors and verified_blank_issue:
                 proof["native_blank_issue"] = {
                     "url": f"https://github.com/{args.target}/issues/new",
@@ -415,7 +523,7 @@ def main():
                     from pathlib import Path
                     if not Path(args.title_file).read_text().strip() or not Path(args.body_file).read_text().strip():
                         errors.append("BLANK_ISSUE_TITLE_OR_BODY_MISSING")
-            if args.kind == "original_issue" and not errors and not verified_blank_issue:
+            if args.kind == "original_issue" and not errors and not verified_blank_issue and not malformed_blank:
                 form_names = [x.get("name") for x in templates or []
                               if is_feature_template(x)]
                 if len(form_names) != 1:

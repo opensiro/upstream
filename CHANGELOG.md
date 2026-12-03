@@ -6,7 +6,7 @@
 
 ## Unreleased
 
-- **Native YAML form diagnostics (PATCH):** Distinguish invalid or unsupported source forms from verified template absence, check documented required YAML header keys and the supported field subset before recognizing explicit feature/change-request names, and report missing contributor-visible blank-route evidence without using an empty GraphQL template list as a fallback. No new route for invalid forms, external authority, or version bump.
+- **Native YAML form diagnostics (PATCH):** Distinguish invalid or unsupported source forms from verified template absence, check documented required YAML header keys and the supported field subset before recognizing explicit feature/change-request names, and report missing contributor-visible blank-route evidence without using an empty GraphQL template list as a fallback. For the narrow legacy about-for-description defect, verify the authenticated viewer's explicit blank-Issue permission, unrestricted issue-creation policy, source pin, absence of conflicting template/config evidence, and preserve the malformed source form's intent and mandatory fields. Unknown routes remain blocked; no external authority or version bump.
 
 - **Existing-composition check (PATCH, 2026-12-02):** Make the existing native-alternative comparison explicit: determine whether the target function can already be composed without source changes, route conflicting evidence to Index re-review, and isolate only missing links. Motivated by [oi maintainer feedback](https://github.com/egoist/oi/issues/8#issuecomment-7319315786) and [Filament](https://github.com/invertibleMatrix/filament/issues/8#issuecomment-7332496078). No new stage, prototype or mandatory test run.
 

@@ -88,6 +88,127 @@ class PublicationDestinationTests(unittest.TestCase):
         self.assertNotIn("native_feature_form", result)
         self.assertEqual(result["approval"], "REQUIRES_EXACT_CURRENT_CONVERSATION_OWNER_CONSENT")
 
+    def test_malformed_blank_requires_positive_viewer_permission_and_current_pin(self):
+        import json
+        from types import SimpleNamespace
+        pin = "a"*40
+        entries = [{"name": "feature_request.yml", "type": "file"},
+                   {"name": "bug_report.yml", "type": "file"}]
+        forms = [valid_form().replace("description:", "about:"),
+                 valid_form("Bug Report").replace("description:", "about:")]
+        with patch.object(destination, "get_optional_file", side_effect=forms):
+            classified, contents = destination.classify_issue_templates(entries, AG2, pin)
+        good = {"nameWithOwner": AG2, "hasIssuesEnabled": True,
+                "viewerCanCreateIssues": True, "isBlankIssuesEnabled": True,
+                "issueCreationPolicy": "ALL", "issueTemplates": [],
+                "defaultBranchRef": {"target": {"oid": pin}}}
+        with patch.object(destination, "get_optional_file", return_value=None), patch.object(destination, "gh_api", side_effect=RuntimeError("404 Not Found")), patch.object(destination.subprocess, "run") as api:
+            for changes, expected in (({}, True),
+                                      ({"viewerCanCreateIssues": False}, False),
+                                      ({"isBlankIssuesEnabled": False}, False),
+                                      ({"isBlankIssuesEnabled": None}, False),
+                                      ({"hasIssuesEnabled": False}, False),
+                                      ({"issueCreationPolicy": "COLLABORATORS_ONLY"}, False),
+                                      ({"issueCreationPolicy": None}, False),
+                                      ({"issueTemplates": [{"name": "Feature Request"}]}, False),
+                                      ({"defaultBranchRef": {"target": {"oid": "b"*40}}}, False)):
+                api.return_value = SimpleNamespace(returncode=0, stdout=json.dumps(
+                    {"data": {"viewer": {"login": "contributor"},
+                              "repository": {**good, **changes}}}))
+                result = destination.verify_malformed_form_blank_route(
+                    AG2, pin, entries, classified, contents, None, AG2, pin)
+                self.assertEqual(bool(result), expected, changes)
+                if expected:
+                    self.assertEqual(result["publisher"], "contributor")
+                    self.assertEqual(result["source_form_requirements"]["required_fields"], ["Problem"])
+                    self.assertTrue(result["source_form_not_valid_provider_form"])
+                    self.assertEqual(route_errors(AG2, AG2, "original_issue", "feature_request",
+                                                  repo(AG2), classified, None,
+                                                  malformed_blank=result), [])
+                    self.assertIn("ISSUES_DISABLED", route_errors(
+                        AG2, AG2, "original_issue", "feature_request",
+                        repo(AG2, has_issues=False), classified, None, malformed_blank=result))
+            api.return_value = SimpleNamespace(returncode=1, stdout="")
+            with self.assertRaisesRegex(RuntimeError, "VIEWER_BLANK_ISSUE_PERMISSION_READ_FAILED"):
+                destination.verify_malformed_form_blank_route(
+                    AG2, pin, entries, classified, contents, None, AG2, pin)
+            for data in ({"repository": good},
+                         {"viewer": {"login": "contributor"}, "repository": {**good, "nameWithOwner": "other/repo"}}):
+                api.return_value = SimpleNamespace(returncode=0, stdout=json.dumps({"data": data}))
+                with self.assertRaisesRegex(RuntimeError, "VIEWER_BLANK_ISSUE_PERMISSION_UNVERIFIED"):
+                    destination.verify_malformed_form_blank_route(
+                        AG2, pin, entries, classified, contents, None, AG2, pin)
+
+    def test_malformed_blank_rejects_configuration_inheritance_and_unknown_forms(self):
+        pin = "a"*40
+        entries = [{"name": "feature_request.yml", "type": "file"}]
+        malformed = valid_form().replace("description:", "about:")
+        with patch.object(destination, "get_optional_file", return_value=malformed):
+            classified, contents = destination.classify_issue_templates(entries, AG2, pin)
+        with patch.object(destination.subprocess, "run") as api:
+            for config, source, ref in (("blank_issues_enabled: false", AG2, pin),
+                                        ("contact_links: []", AG2, pin),
+                                        (None, "ag2ai/.github", pin),
+                                        (None, AG2, "b"*40)):
+                self.assertIsNone(destination.verify_malformed_form_blank_route(
+                    AG2, pin, entries, classified, contents, config, source, ref))
+            with patch.object(destination, "get_optional_file", return_value="legacy/config"):
+                self.assertIsNone(destination.verify_malformed_form_blank_route(
+                    AG2, pin, entries, classified, contents, None, AG2, pin))
+            with patch.object(destination, "get_optional_file", return_value=None), patch.object(destination, "gh_api", return_value=repo("ag2ai/.github")):
+                self.assertIsNone(destination.verify_malformed_form_blank_route(
+                    AG2, pin, entries, classified, contents, None, AG2, pin))
+            self.assertIsNone(destination.verify_malformed_form_blank_route(
+                AG2, pin, entries + [{"name": "other", "type": "dir"}],
+                classified, contents, None, AG2, pin))
+            self.assertIsNone(destination.verify_malformed_form_blank_route(
+                AG2, pin, entries, classified,
+                {"feature_request.yml": malformed.replace("textarea", "unknown")}, None, AG2, pin))
+            api.assert_not_called()
+
+    def test_cli_malformed_blank_preserves_required_fields_and_attestation(self):
+        import contextlib
+        import io
+        import json
+        import tempfile
+        from types import SimpleNamespace
+        pin = "a"*40
+        entries = [{"name": "feature_request.yml", "type": "file"}]
+        form = (valid_form().replace("description:", "about:") +
+                "  - type: checkboxes\n    attributes:\n      label: Authorship\n"
+                "      options:\n        - label: A human reviewed this issue.\n          required: true\n")
+        good = {"nameWithOwner": AG2, "hasIssuesEnabled": True, "viewerCanCreateIssues": True,
+                "isBlankIssuesEnabled": True, "issueCreationPolicy": "ALL", "issueTemplates": [],
+                "defaultBranchRef": {"target": {"oid": pin}}}
+        def read_file(repo_name, path, ref):
+            return form if path.endswith("feature_request.yml") else None
+        def rest(path):
+            if path == "repos/ag2ai/.github":
+                raise RuntimeError("404 Not Found")
+            if "/branches/" in path:
+                return {"commit": {"sha": pin}}
+            return repo(AG2)
+        with tempfile.TemporaryDirectory() as tmp:
+            title, body = Path(tmp)/"title", Path(tmp)/"body"
+            title.write_text("Proposal")
+            for text, expected in (("No required fields", 2),
+                                   ("### Problem\nObserved problem\n", 2),
+                                   ("### Problem\nObserved problem\n- [x] A human reviewed this issue.\n", 0)):
+                body.write_text(text)
+                out = io.StringIO()
+                with patch.object(sys, "argv", ["preflight", "--target", AG2, "--original", AG2,
+                                                "--kind", "original_issue", "--source-head", pin,
+                                                "--title-file", str(title), "--body-file", str(body)]), patch.object(destination, "gh_api", side_effect=rest), patch.object(destination, "resolve_issue_templates", return_value=(entries, None, AG2, pin)), patch.object(destination, "get_optional_file", side_effect=read_file), patch.object(destination.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps({"data": {"viewer": {"login": "contributor"}, "repository": good}}))), contextlib.redirect_stdout(out):
+                    self.assertEqual(destination.main(), expected)
+                result = json.loads(out.getvalue())
+                self.assertTrue(result["human_signoff_requires_real_review"])
+                self.assertEqual(result["blank_issue_route"]["publisher"], "contributor")
+                self.assertEqual(result["approval"], "REQUIRES_EXACT_CURRENT_CONVERSATION_OWNER_CONSENT")
+                if expected:
+                    self.assertTrue(any("REQUIRED_CHECKBOX" in e for e in result["errors"]))
+                else:
+                    self.assertEqual(result["status"], "ROUTE_PREFLIGHT_PASS_NOT_PUBLICATION_APPROVAL")
+
     def test_valid_yaml_omitted_by_graphql_does_not_enable_blank_route(self):
         entries = [{"name": "feature_request.yml", "type": "file"}]
         with patch.object(destination.subprocess, "run") as api:
