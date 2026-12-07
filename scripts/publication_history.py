@@ -42,6 +42,8 @@ from into their existing first party first-party future current project
 MAX_EVENTS = 999
 SEARCH_PAGE_SIZE = 100
 MAX_SEARCH_RESULTS = 1000  # GitHub REST search's maximum retrievable results per query
+DISCUSSION_PAGE_SIZE = 100
+MAX_DISCUSSIONS = 2000  # bounded full inventory; never report a truncated scan complete
 MAX_COMMENTS = 500
 MAX_TEXT = 200_000
 ALLOWED_KINDS = {"original_issue", "fork_issue", "original_discussion", "original_pr", "fork_pr"}
@@ -192,29 +194,45 @@ class ReadOnlyGitHub(GitHub):
         cursor = None
         rows = []
         seen = set()
-        for _ in range(5):
+        cursors = set()
+        total = None
+        for _ in range(MAX_DISCUSSIONS // DISCUSSION_PAGE_SIZE):
             data = self._query(query, {"owner": owner, "name": name, "cursor": cursor})
             page = (data.get("repository") or {}).get("discussions")
             if not isinstance(page, dict) or not isinstance(page.get("nodes"), list):
                 raise APIError(0, "GraphQL discussion listing invalid")
+            count = page.get("totalCount")
+            if type(count) is not int or count < 0:
+                raise APIError(0, "GraphQL discussion count invalid")
+            if count > MAX_DISCUSSIONS:
+                raise APIError(0, "GraphQL discussion scan bound reached")
+            if total is None:
+                total = count
+            if count != total or len(page["nodes"]) != min(DISCUSSION_PAGE_SIZE, total - len(seen)):
+                raise APIError(0, "GraphQL discussion inventory changed or truncated")
             for item in page["nodes"]:
+                if not isinstance(item, dict):
+                    raise APIError(0, "GraphQL discussion identity invalid")
                 number = item.get("number")
-                if not isinstance(number, int) or number in seen:
-                    raise APIError(0, "GraphQL discussion pagination changed")
+                parsed = parse_url(item.get("url"), repo, None)
+                if (type(number) is not int or number in seen or not parsed
+                    or parsed["kind"] != "original_discussion" or parsed["number"] != number):
+                    raise APIError(0, "GraphQL discussion identity or pagination changed")
                 seen.add(number)
                 author = (item.get("author") or {}).get("login")
                 if (str(author or "").casefold() == "xlagerfeuer" or
                     len(terms & keywords(str(item.get("title", "")) + " " +
                                          str(item.get("body", "")))) >= min(2, len(terms))):
                     rows.append(item)
-            info = page.get("pageInfo") or {}
-            if not info.get("hasNextPage"):
-                if page.get("totalCount") != len(seen):
-                    raise APIError(0, "GraphQL discussion inventory changed or truncated")
+            info = page.get("pageInfo")
+            if not isinstance(info, dict) or info.get("hasNextPage") is not (len(seen) < total):
+                raise APIError(0, "GraphQL discussion pagination inconsistent")
+            if not info["hasNextPage"]:
                 return rows
             new_cursor = info.get("endCursor")
-            if not isinstance(new_cursor, str) or new_cursor == cursor:
+            if not isinstance(new_cursor, str) or not new_cursor or new_cursor in cursors:
                 raise APIError(0, "GraphQL discussion cursor invalid")
+            cursors.add(new_cursor)
             cursor = new_cursor
         raise APIError(0, "GraphQL discussion scan bound reached")
 

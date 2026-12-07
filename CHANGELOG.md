@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- **Bounded Discussion pagination (PATCH):** Extend complete read-only native Discussion inventory to 2,000 objects; verify count, page length, cursor and identity on every page, retaining fail-closed behavior beyond the bound or on partial/error responses. Codex has 1,271 Discussions (2026-12-07); previous 500-object cap blocked the history scan. No change to publication consent or semantic review.
+
 - **Read-only GitHub CLI transport (PATCH):** Add explicit `--transport gh` to the publication history and exact payload validators, delegating authentication to the configured GitHub CLI instead of handling credentials in agent command text. Preserve existing HTTP mode and all evidence, access, source, history and exact-consent gates; no automatic fallback or release bump.
 
 ## [0.19.0](changes/v0.19.0.md) — Source-aware Roadmap construction and verified publication
