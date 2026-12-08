@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- **On-demand proposal status navigation:** Add `upstream proposals status` as a read-only route through the existing publication-history projection and original feedback, with explicit Index/Upstream next-action routing and no new schedule or state.
+
 - **Mandatory Roadmap assessment freshness (MINOR candidate):** Replace the >30-calendar-day advisory with a fail-closed final-decision and outward-publication gate; material source/ownership drift or unknown freshness also requires accepted Index re-review. Preserve provisional read-only research, historical cases, Index ownership and exact publication consent. Triggered by [OpenCode #65553](https://github.com/anomalyco/opencode/issues/65553) and [Index #3855](https://github.com/opensiro/vsm-harness-index/issues/3855). No version bump or release implied.
 
 - **Bounded Discussion pagination (PATCH):** Extend complete read-only native Discussion inventory to 2,000 objects; verify count, page length, cursor and identity on every page, retaining fail-closed behavior beyond the bound or on partial/error responses. Codex has 1,271 Discussions (2026-12-07); previous 500-object cap blocked the history scan. No change to publication consent or semantic review.

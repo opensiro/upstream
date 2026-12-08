@@ -43,6 +43,20 @@ An external issue watch is **one optional field on an existing stable contributi
 
 Significant observations produce explicit original issue/comment permalinks. `--apply --allow-fork-write` records a unique immutable attribution event, advances the baseline and stable contribution `next_action/last_event_id` and fork `state.last_event_id`, and updates `opensiro/meta` only with a **non-force fast-forward** from the just-read source commit. A competing metadata update causes a Git 422/non-fast-forward and must be re-read, not overwritten or retried with force. An `ALLOW` owner control and `ACTIVE/WATCHING` attention are required for the optional metadata write; PAUSE/STOP/DORMANT/ARCHIVED can still be observed read-only. No events are written on `UNCHANGED` or `UNKNOWN`.
 
+## On-demand proposal status
+
+Use **`upstream proposals status`** to check published Roadmap proposals on demand, including those without a contribution-level `issue_watch`. Reuse the existing publication-history projection; no new watcher, cursor, registry, schedule or fork-local contribution is created.
+
+```bash
+python3 scripts/publication_history.py --transport gh --format json
+```
+
+Run from current Upstream main with the already-authorized operator GitHub CLI (for example Siro VM). Default to full accessible organization scope; use existing `--repo` only for an explicitly narrowed request. Read the JSON even on nonzero exit. Report observation time, scope, coverage, warnings and partial/unknown results; historical inventory is bounded, not exhaustive. If execution is unavailable, report NOT VERIFIED — script not executed.
+
+For each verified published proposal, show its original Issue/Discussion link, current native state and reason when available, latest substantive human response/date and permalink, existing canonical fork case, and a concrete next action. Read the full relevant comments from the original provider rather than deciding from the projection's excerpts; distinguish our own replies, bots and source-author roles. Do not interpret a closed Issue as implementation acceptance or a polite reply as demand. Classify feedback in the report only: existing native equivalent/assessment conflict (Index-owned re-review), material source drift or stale assessment (mandatory freshness gate before further final Roadmap/outreach), concrete new requirement or experiment request (existing Upstream case), explicit rejection/no further action, or unresolved evidence. Reuse existing Index issues and case links; do not create or change them from this status command. For optional personal GitHub Notifications discovery, use authenticated read-only GET, never mark threads read, and treat notification results as supplemental leads, not proof of complete published-proposal coverage; exclude unrelated/private objects from the report.
+
+The command is a read-only human-facing report, not a delivery acknowledgement, acceptance metric, source of truth or automatic execution mandate. The existing contribution issue-watch and its six-hour workflow remain unchanged.
+
 ## On-demand execution
 
 ```bash

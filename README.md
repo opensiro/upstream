@@ -32,6 +32,7 @@ Upstream is the **operational S1 domain** of [OpenSiro VSM OSS](https://github.c
 
 | User intent / examples | Route and first tool | What it answers |
 | --- | --- | --- |
+| `upstream proposals status` | **Run `python3 scripts/publication_history.py --transport gh --format json` first** | Published Roadmap proposals, live original/fork Issue and Discussion state, maintainer feedback and next actions (read-only) |
 | `upstream roadmap stats`, `roadmap statistics`, `собери статистику по роадмапу`, `сколько roadmap-кейсов`, `roadmap view` | **Run `python3 scripts/roadmap_view.py --format json` first** | Observed fork-local case inventory, coverage, structure, dispositions and unknowns |
 | `upstream roadmap select`, ranked unstudied candidates | `python3 scripts/roadmap_select.py --format json` | Accepted-Index-based candidate leads, **not** existing-case counts |
 | Bare `upstream roadmap` or `upstream roadmap OWNER/REPO` | [Roadmap research/full-cycle protocol](PROTOCOL.md#architecture-first-upstream-roadmap-ownerrepo-plan-only) | One original's plan-only research and decision, **not** portfolio statistics |
