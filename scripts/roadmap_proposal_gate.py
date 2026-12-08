@@ -12,6 +12,7 @@ import re
 import tempfile
 from urllib.parse import quote
 
+from assessment_freshness import verify_assessment_freshness
 from aggregate import APIError, api, check_state, read_file, REPOSITORY
 from roadmap_view import CASE_ID, SHA, read_text
 from validate_capability_roadmap import value
@@ -187,6 +188,7 @@ def verify_persisted_case(client, fork, case_id, case_ref, original, source_head
             if stored != body:
                 raise ValueError("exact outbound body differs from committed " + name)
             files[name] = stored
+    freshness = verify_assessment_freshness(client, receipt, original, source_head)
     # Recheck both live refs after reading/validating, including PAUSE/STOP on new meta.
     if current_head(client, fork, "opensiro/meta") != case_ref or original_head(client, original) != source_head:
         raise ValueError("metadata or original HEAD changed during gate")
@@ -195,6 +197,7 @@ def verify_persisted_case(client, fork, case_id, case_ref, original, source_head
             "action": action, "destination": destination,
             "roadmap_url": f"https://github.com/{fork}/blob/{case_ref}/{prefix}roadmap.md",
             "target_transition": value(receipt, "Target transition"),
+            "assessment_freshness": freshness,
             "proposal_decision": value(receipt, "Proposal-stage decision"),
             "research_disposition": value(receipt, "Research disposition"),
             "review_resolution": required["Publication review resolution"],

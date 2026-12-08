@@ -1,6 +1,7 @@
 """Regression: a syntactically valid local Roadmap is not a persisted approval source."""
 import base64
 import copy
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import sys
@@ -12,6 +13,7 @@ from io import StringIO
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from aggregate import APIError
+from assessment_freshness import verify_assessment_freshness, INDEX
 from roadmap_proposal_gate import (BLOCKED, VERIFIED, digest, verify_persisted_case,
                                     review_evidence_sha256)
 from publication_history import attach_roadmap_gate, candidate_snapshot, apply_recheck
@@ -28,6 +30,11 @@ TITLE = "Proposal: scheduled option review for Synthetic — Opensiro VSM archit
 BODY = b"# Exact original proposal\n"
 DEST = "https://github.com/" + ORIGINAL
 PREFIX = ".opensiro/issues/" + CASE + "/"
+INDEX_REF = "b" * 40
+CURRENT_INDEX = "e" * 40
+ASSESSMENT_PATH = "assessments/ex/example.md"
+REVIEW_REF = "d" * 40
+TODAY = datetime.now(timezone.utc).date()
 
 
 class Provider:
@@ -49,6 +56,22 @@ class Provider:
         self.routes["/repos/" + FORK + "/contents/" + name + "?ref=" + REF] = {
             "type": "file", "encoding": "base64",
             "content": base64.b64encode(raw).decode("ascii"), "sha": "c" * 40}
+
+    def index_file(self, path, text, ref=CURRENT_INDEX, sha="c" * 40):
+        self.routes["/repos/" + INDEX + "/contents/" + path + "?ref=" + ref] = {
+            "type": "file", "encoding": "base64",
+            "content": base64.b64encode(text.encode("utf-8")).decode("ascii"), "sha": sha}
+
+    def index_assessment(self, reviewed=TODAY, extra="", status="included"):
+        self.routes["/repos/" + INDEX + "/git/ref/heads/main"] = {"object": {"sha": CURRENT_INDEX}}
+        raw = ("---\nharness_id: example\nrepository: https://github.com/" + ORIGINAL
+               + "\nreview_ref: " + REVIEW_REF + "\nreviewed_at: " + reviewed.isoformat()
+               + "\nstatus: " + status + "\nprofile_version: 0.2.4\nassessment_procedure_version: 0.3.8"
+               + "\nautonomy_s1: A\nautonomy_s2: A\nautonomy_s3: A(P)\nautonomy_s3_star: A"
+               + "\nautonomy_s4: —\nautonomy_s5: P\n" + extra + "---\n# Example\n")
+        for ref in (INDEX_REF, CURRENT_INDEX):
+            self.index_file(ASSESSMENT_PATH, raw, ref)
+        self.index_file("data/catalog.psv", "harness_id|repository|review_ref\nexample|https://github.com/" + ORIGINAL + "|" + REVIEW_REF + "\n")
 
     def get(self, url):
         self.calls.append(url)
@@ -77,6 +100,7 @@ class PersistenceTests(unittest.TestCase):
         self.case = Path(self.temp.name) / ".opensiro" / "issues" / CASE
         self.case.mkdir(parents=True)
         self.client = Provider()
+        self.client.index_assessment()
         self.report = scan()
         self.history = review_evidence_sha256(self.report, HEAD, DEST)
         self.files = {
@@ -95,7 +119,7 @@ class PersistenceTests(unittest.TestCase):
         self.temp.cleanup()
 
     def receipt(self, action="original_issue", destination=DEST, history=None):
-        return PROPOSAL + "\n## External proposal reconciliation\n" + "\n".join([
+        return PROPOSAL.replace("Accepted reviewed at: 2026-11-16", "Accepted reviewed at: " + TODAY.isoformat()) + "\n- Assessment freshness source HEAD: " + HEAD + "\n- Assessment source relevance: NO_MATERIAL_DRIFT\n- Assessment source evidence: compared https://github.com/" + ORIGINAL + "/compare/" + REVIEW_REF + "..." + HEAD + "; no relevant architectural change.\n## External proposal reconciliation\n" + "\n".join([
             "- Publication review source HEAD: " + HEAD,
             "- Publication review action: " + action,
             "- Publication review destination: " + destination,
@@ -120,6 +144,55 @@ class PersistenceTests(unittest.TestCase):
         args.update(overrides)
         attach_roadmap_gate(**args)
         return self.report["roadmap_gate"]
+
+    def test_freshness_boundary_and_stale_round_rejection(self):
+        receipt = self.receipt()
+        for age, allowed in ((30, True), (31, False), (66, False), (-1, False)):
+            with self.subTest(age=age):
+                reviewed = TODAY - timedelta(days=age)
+                self.client.index_assessment(reviewed)
+                changed = receipt.replace("Accepted reviewed at: " + TODAY.isoformat(),
+                                          "Accepted reviewed at: " + reviewed.isoformat())
+                if allowed:
+                    self.assertEqual(verify_assessment_freshness(
+                        self.client, changed, ORIGINAL, HEAD, today=TODAY)["latest_verified_review_date"],
+                        reviewed.isoformat())
+                else:
+                    with self.assertRaisesRegex(ValueError, "review age"):
+                        verify_assessment_freshness(self.client, changed, ORIGINAL, HEAD, today=TODAY)
+
+    def test_newly_detected_drift_or_missing_source_check_blocks_outward_gate(self):
+        for status in ("MATERIAL_DRIFT", "UNKNOWN"):
+            self.client.store(PREFIX + "roadmap.md", self.receipt().replace("NO_MATERIAL_DRIFT", status))
+            self.assertEqual(self.attach()["status"], BLOCKED)
+            self.assertIn("source relevance", self.report["roadmap_gate"]["reason"])
+        self.client.store(PREFIX + "roadmap.md", self.receipt().replace(
+            "- Assessment freshness source HEAD: " + HEAD, "- Assessment freshness source HEAD: " + REVIEW_REF))
+        self.assertEqual(self.attach()["status"], BLOCKED)
+
+    def test_new_index_blob_invalidates_prior_outward_case(self):
+        self.client.routes["/repos/" + INDEX + "/contents/" + ASSESSMENT_PATH + "?ref=" + CURRENT_INDEX]["sha"] = "f" * 40
+        self.assertEqual(self.attach()["status"], BLOCKED)
+        self.assertIn("assessment changed", self.report["roadmap_gate"]["reason"])
+
+    def test_later_round_requires_successful_matching_ledger_event(self):
+        reviewed = TODAY - timedelta(days=66)
+        checked = TODAY - timedelta(days=10)
+        round_ref = "9" * 40
+        self.client.index_assessment(reviewed, extra=(
+            "last_checked_at: " + checked.isoformat() + "\nlast_checked_ref: " + round_ref
+            + "\nlast_reassessment_round: R2\n"))
+        receipt = self.receipt().replace("Accepted reviewed at: " + TODAY.isoformat(),
+                                         "Accepted reviewed at: " + reviewed.isoformat()).replace(
+                                         "/compare/" + REVIEW_REF, "/compare/" + round_ref)
+        header = "round_id|harness_id|checked_ref|accepted_review_ref|checked_at|profile_version|assessment_procedure_version|outcome\n"
+        row = "|".join(("R2", "example", round_ref, REVIEW_REF, checked.isoformat(), "0.2.4", "0.3.8", "no-material-change"))
+        self.client.index_file("data/reassessment-history.psv", header + row + "\n")
+        self.assertEqual(verify_assessment_freshness(
+            self.client, receipt, ORIGINAL, HEAD, today=TODAY)["latest_verified_review_ref"], round_ref)
+        self.client.index_file("data/reassessment-history.psv", header + row.replace("no-material-change", "blocked") + "\n")
+        with self.assertRaisesRegex(ValueError, "ledger mismatch"):
+            verify_assessment_freshness(self.client, receipt, ORIGINAL, HEAD, today=TODAY)
 
     def test_current_committed_case_and_exact_payload_pass(self):
         proof = self.verify()
