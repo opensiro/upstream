@@ -87,6 +87,68 @@ def check_state(item, repo, original):
         raise ValueError("invalid attention or owner control")
 
 
+def portfolio_source(client, state, repo, parent):
+    """Verify a historical name for this read-only projection, never for writes."""
+    recorded = state.get("original_repository")
+    current = parent["full_name"]
+    if not isinstance(recorded, str) or not REPOSITORY.fullmatch(recorded):
+        raise ValueError("invalid recorded repository")
+    check_state(state, repo, recorded)
+    if recorded.lower() != current.lower():
+        # GitHub redirects the old repository route after a rename. A reused
+        # name or a different fork parent must not inherit historical records.
+        identity = parent.get("id")
+        if type(identity) is not int or identity <= 0:
+            raise ValueError("fork state and first-party parent mismatch")
+        resolved = client.get(api(recorded, ""))
+        if (not isinstance(resolved, dict) or resolved.get("private") is not False
+                or type(resolved.get("id")) is not int or resolved["id"] != identity
+                or resolved.get("full_name") != current):
+            raise ValueError("unverified repository rename")
+    return recorded
+
+
+def directory_entries(client, repo, directory, sha):
+    entries = client.get(api(repo, "contents/" + directory) + "?ref=" + sha)
+    if not isinstance(entries, list) or len(entries) >= 1000:
+        raise ValueError("malformed or truncated directory listing: " + directory)
+    by_name = {}
+    for entry in entries:
+        name = entry.get("name") if isinstance(entry, dict) else None
+        if (not isinstance(name, str) or not name or "/" in name or name in by_name
+                or entry.get("path") != directory + "/" + name
+                or entry.get("type") not in ("dir", "file")):
+            raise ValueError("unexpected entry in " + directory)
+        by_name[name] = entry
+    return by_name
+
+
+def contribution_paths(client, repo, sha, state_sha):
+    try:
+        entries = directory_entries(client, repo, ".opensiro/contributions", sha)
+    except APIError as error:
+        if error.status != 404:
+            raise
+        # PLAN_ONLY forks may contain issues without a contributions tree.
+        # Confirm absence and the same state blob at the pinned commit.
+        root = directory_entries(client, repo, ".opensiro", sha)
+        state = root.get("state.json", {})
+        if (set(root) - {"state.json", "events", "issues"}
+                or root.get("issues", {}).get("type") != "dir"
+                or state.get("type") != "file" or state.get("sha") != state_sha
+                or not isinstance(state_sha, str) or not re.fullmatch(r"[a-f0-9]{40}", state_sha)):
+            raise ValueError("cannot confirm absence of contributions") from error
+        return []
+    paths = []
+    for name, entry in entries.items():
+        if entry["type"] == "file" and name == ".gitkeep":
+            continue
+        if entry["type"] != "file" or not name.endswith(".json"):
+            raise ValueError("unexpected entry in contributions directory")
+        paths.append(entry["path"])
+    return sorted(paths)
+
+
 def check_contribution(item, path, original):
     filename = path.rsplit("/", 1)[-1]
     ident = item.get("id")
@@ -211,31 +273,32 @@ def aggregate(client, org=ORGANIZATION, requested=None, only_active=False,
             if not isinstance(sha, str) or not re.fullmatch(r"[a-f0-9]{40}", sha):
                 raise ValueError("invalid meta branch SHA")
             state, blob_sha = read_file(client, repo, ".opensiro/state.json", sha)
-            check_state(state, repo, parent)
+            recorded = portfolio_source(client, state, repo, info["parent"])
+            renamed = recorded.lower() != parent.lower()
             if only_active and state["attention"] != "ACTIVE":
                 coverage["filtered_by_attention"] += 1
                 continue
-            entries = client.get(api(repo, "contents/.opensiro/contributions") + "?ref=" + sha)
-            if not isinstance(entries, list) or len(entries) >= 1000:
-                raise ValueError("missing, malformed or truncated contribution listing")
-            paths = sorted(entry["path"] for entry in entries
-                           if entry.get("type") == "file" and entry.get("name", "").endswith(".json")
-                           and entry.get("path", "").startswith(".opensiro/contributions/"))
-            if len(paths) != len(entries):
-                raise ValueError("unexpected entry in contributions directory")
+            paths = contribution_paths(client, repo, sha, blob_sha)
             contributions = []
             for path in paths:
                 item, item_sha = read_file(client, repo, path, sha)
-                links = check_contribution(item, path, parent)
+                links = check_contribution(item, path, recorded)
                 key = (parent.lower(), item["id"])
                 if key in seen_improvements:
                     raise ValueError("repeated original + contribution identity")
                 seen_improvements.add(key)
                 prs = []
-                for link in links:
+                for recorded_url in links:
+                    link = recorded_url
+                    if renamed:
+                        match = PR_LINK.fullmatch(recorded_url)
+                        if not match or "/".join(match.groups()[:2]).lower() != recorded.lower():
+                            raise ValueError("PR does not match the recorded repository")
+                        link = f"https://github.com/{parent}/pull/{match.group(3)}"
                     if link not in pr_cache:
                         pr_cache[link] = pr_observation(client, link, parent, now, live_prs)
-                    prs.append(pr_cache[link])
+                    observation = pr_cache[link]
+                    prs.append(dict(observation, recorded_url=recorded_url) if renamed else observation)
                 contributions.append({"id": item["id"], "title": item.get("title", ""),
                                       "work_state": item["work_state"],
                                       "contribution_type": classification(item),
@@ -249,10 +312,13 @@ def aggregate(client, org=ORGANIZATION, requested=None, only_active=False,
                                           "baseline": item["issue_watch"]["baseline"]
                                       } if item.get("issue_watch") else None),
                                       "external_prs": prs})
-            report["forks"].append({"working_fork": repo, "original_repository": parent,
-                                    "meta_head_sha": sha, "state_blob_sha": blob_sha,
-                                    "attention": state["attention"], "owner_control": state["owner_control"],
-                                    "contributions": contributions})
+            fork = {"working_fork": repo, "original_repository": parent,
+                    "meta_head_sha": sha, "state_blob_sha": blob_sha,
+                    "attention": state["attention"], "owner_control": state["owner_control"],
+                    "contributions": contributions}
+            if renamed:
+                fork.update(recorded_original_repository=recorded, original_repository_id=info["parent"]["id"])
+            report["forks"].append(fork)
             coverage["included_forks"] += 1
         except (APIError, ValueError, KeyError, TypeError, UnicodeDecodeError) as error:
             coverage["errors"] += 1
@@ -304,8 +370,12 @@ def transitions(report, previous):
         for contribution in fork["contributions"]:
             for pr in contribution["external_prs"]:
                 url = pr["url"]
-                if url not in seen and old.get(url) in PR_STATES and old[url] != "UNKNOWN" and pr["status"] != "UNKNOWN" and old[url] != pr["status"]:
-                    result.append({"url": url, "from": old[url], "to": pr["status"]})
+                previous_status = old.get(url)
+                if previous_status is None and pr.get("recorded_url"):
+                    previous_status = old.get(pr["recorded_url"])
+                if (url not in seen and previous_status in PR_STATES and previous_status != "UNKNOWN"
+                        and pr["status"] != "UNKNOWN" and previous_status != pr["status"]):
+                    result.append({"url": url, "from": previous_status, "to": pr["status"]})
                 seen.add(url)
     return result
 
