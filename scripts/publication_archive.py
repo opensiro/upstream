@@ -18,7 +18,7 @@ CASE_FIELD = re.compile(r"^\s*-\s+\*\*(?:Upstream issue|Original(?: upstream| co
 REGISTRY_FIELD = re.compile(r"^\s+upstream_(?:issue|pr):\s*(https://github\.com/[^\s]+)\s*$", re.M)
 
 
-def discover_archive(client, original=None):
+def discover_archive(client, original=None, verified_renames=None):
     """Pin current archive HEAD, read named ledgers and casebook, bound all reads."""
     import json
     records = {}
@@ -31,10 +31,20 @@ def discover_archive(client, original=None):
         if not match:
             return
         repo, family, num = match.groups()
-        if original and repo.casefold() != original.casefold():
+        recorded = url
+        redirect = (verified_renames or {}).get(repo.casefold())
+        if original and original.casefold() not in {
+                repo.casefold(), (redirect or {}).get("repository", "").casefold()}:
             return
-        if repo.split("/")[0].lower() in {"opensiro", "opensiro-contributions"}:
+        internal = {"opensiro", "opensiro-contributions"}
+        if repo.split("/")[0].lower() in internal:
             return
+        if redirect:
+            # The live PR must independently confirm the numeric base repo ID.
+            if family != "pull" or redirect["repository"].split("/")[0].lower() in internal:
+                raise ValueError("renamed archive channel requires review")
+            repo = redirect["repository"]
+            url = f"https://github.com/{repo}/pull/{num}"
         if len(records) >= MAX_ARCHIVE_RECORDS and url.casefold() not in records:
             raise ValueError("legacy archive record bound reached")
         key = url.casefold()
@@ -46,6 +56,13 @@ def discover_archive(client, original=None):
             "evidence_types": ["LEGACY_ARCHIVE"], "provenance": [],
             "expected_title_sha256": None, "expected_body_sha256": None,
         })
+        if redirect:
+            if item.get("renamed_repository_id", redirect["id"]) != redirect["id"]:
+                raise ValueError("conflicting archive repository identity")
+            item["renamed_repository_id"] = redirect["id"]
+            prior = item.setdefault("recorded_urls", [])
+            if recorded not in prior:
+                prior.append(recorded)
         source = f"https://github.com/{ARCHIVE}/blob/{head}/{path}"
         if source not in item["provenance"]:
             item["provenance"].append(source)
