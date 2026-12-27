@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
   "source": "opensiro/upstream read-only portfolio projection",
-  "upstream_revision": "2d43cbba2257176a8c0dbf8509a3dd1798360675",
-  "aggregate_observed_at": "2026-11-17T16:08:08.104089Z",
-  "external_pr_observed_at": "2026-11-17T16:11:51.558653Z",
-  "semantic_fingerprint": "b44f4d9b52af0ea196969b5a23f116202b6a5577c110c6785f9786daa0de3d67",
+  "upstream_revision": "c2d91a1bc20c23e12e3f12cc2af9e05052e3e8c6",
+  "aggregate_observed_at": "2026-12-27T13:47:58.121902Z",
+  "external_pr_observed_at": "2026-12-27T13:51:27.222019Z",
+  "semantic_fingerprint": "962f48c6ccf288ed5dd9ba3ebcc3ff71d3bbf867b68533c6feab1379d27b43ed",
   "coverage": {
-    "repositories_discovered": 182,
-    "verified_forks": 180,
-    "missing_meta": 116,
-    "included_forks": 64,
+    "repositories_discovered": 203,
+    "verified_forks": 199,
+    "missing_meta": 91,
+    "included_forks": 108,
     "filtered_by_attention": 0,
-    "skipped_nonfork": 2,
+    "skipped_nonfork": 4,
     "errors": 0,
     "scan_complete": true,
     "unclassified_legacy": 62,
@@ -20,8 +20,8 @@
   },
   "summary": {
     "published": 43,
-    "merged": 11,
-    "open": 25,
+    "merged": 13,
+    "open": 23,
     "closed_unmerged": 7,
     "closed_with_approval_review": 0,
     "unknown": 0
@@ -38,6 +38,13 @@
           "record_sha": "c89e51335f4c9e1436a5d3aebf29157af3004050"
         }
       ]
+    },
+    {
+      "working_fork": "opensiro-contributions/ChatDev",
+      "original_repository": "OpenBMB/ChatDev",
+      "meta_head_sha": "c89d2f238adc05297b9729965bda186eb7dac99e",
+      "state_blob_sha": "45ea2746568090b554b86c1124c54494d24c7901",
+      "contribution_records": []
     },
     {
       "working_fork": "opensiro-contributions/Citadel",
@@ -160,6 +167,13 @@
       ]
     },
     {
+      "working_fork": "opensiro-contributions/OpenHands",
+      "original_repository": "OpenHands/OpenHands",
+      "meta_head_sha": "900e2b41a103d3b7b2ccf86add8f76885d149125",
+      "state_blob_sha": "9c5ae6ac4abddf6953a5f9cae43706d82635143d",
+      "contribution_records": []
+    },
+    {
       "working_fork": "opensiro-contributions/OpenOrbit",
       "original_repository": "maneja81/OpenOrbit",
       "meta_head_sha": "2b8ce64a4a394ad7119dd78d84040cecc0f7f35e",
@@ -232,6 +246,13 @@
       ]
     },
     {
+      "working_fork": "opensiro-contributions/abacus",
+      "original_repository": "empero-org/abacus",
+      "meta_head_sha": "9b5374197339c1baa0ac6d063027fbc9cd3b4764",
+      "state_blob_sha": "3b84547f3491dfb53560ec9eb3aec03e878810a8",
+      "contribution_records": []
+    },
+    {
       "working_fork": "opensiro-contributions/activegraph",
       "original_repository": "yoheinakajima/activegraph",
       "meta_head_sha": "1f7a8a6b6bc23932026a342a3771f1b42a4ac65c",
@@ -242,6 +263,20 @@
           "record_sha": "b48fcf248b4335c370f7c9813955ea2fbbf6ef64"
         }
       ]
+    },
+    {
+      "working_fork": "opensiro-contributions/ae",
+      "original_repository": "clemens33/ae",
+      "meta_head_sha": "d72dbca016db67518d44bbaf784d30d22c8df4a6",
+      "state_blob_sha": "7e69780113fe061a9aab499f8629070f64f00254",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/ag2",
+      "original_repository": "ag2ai/ag2",
+      "meta_head_sha": "6f4448c9237814ef3ec4f1342a6535e434c232d8",
+      "state_blob_sha": "33ffde5f8c7aded710a76957598735a3067701ce",
+      "contribution_records": []
     },
     {
       "working_fork": "opensiro-contributions/agent-code",
@@ -292,6 +327,13 @@
       ]
     },
     {
+      "working_fork": "opensiro-contributions/agent-task-orchestrator",
+      "original_repository": "Aias00/agent-task-orchestrator",
+      "meta_head_sha": "b11ce51b046c2dd117eb6b44a7bca376346b25c0",
+      "state_blob_sha": "db8c7cf0ebf1398c08648fd69165205936b7d85b",
+      "contribution_records": []
+    },
+    {
       "working_fork": "opensiro-contributions/agentUniverse",
       "original_repository": "agentuniverse-ai/agentUniverse",
       "meta_head_sha": "1c59062ccdc2cccffb40f362567a9801230b4ad5",
@@ -314,6 +356,13 @@
           "record_sha": "d1a4c0f965729b5d090f893aab9e469ab8e6694d"
         }
       ]
+    },
+    {
+      "working_fork": "opensiro-contributions/agno",
+      "original_repository": "agno-agi/agno",
+      "meta_head_sha": "ef0b6e90888c2f7f458cf78df29d936559a68db4",
+      "state_blob_sha": "e47db262bc29dc7cf8fe1b960e244c20d1b6f8bf",
+      "contribution_records": []
     },
     {
       "working_fork": "opensiro-contributions/ai-native-developer-experience",
@@ -354,8 +403,8 @@
     {
       "working_fork": "opensiro-contributions/browser-harness",
       "original_repository": "browser-use/browser-harness",
-      "meta_head_sha": "3b01dfc8ba63b17154a68619042dd8c7f527f257",
-      "state_blob_sha": "f91664f43c6d5599b3c178058d050bff6cf0de00",
+      "meta_head_sha": "0a47b7aa4f89855ef0b401c62625dad61867112d",
+      "state_blob_sha": "a664a5aa09f25d7f7f1141a69ffba20269b06584",
       "contribution_records": [
         {
           "id": "browser-harness-exact-target-daemon-preflight",
@@ -384,6 +433,27 @@
       ]
     },
     {
+      "working_fork": "opensiro-contributions/browser-use",
+      "original_repository": "browser-use/browser-use",
+      "meta_head_sha": "0e12272be636f2327d5f317be52b1246d79c101e",
+      "state_blob_sha": "1e66363f24c3bb2bcaf0a1684ec1c556634549b4",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/camel",
+      "original_repository": "camel-ai/camel",
+      "meta_head_sha": "5ad1298908b8385a12c9861234890cf6bc747d8d",
+      "state_blob_sha": "611d17f0e66fd38f7b5d3e64e0186a8f79e5cbaf",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/cline",
+      "original_repository": "cline/cline",
+      "meta_head_sha": "e9f81892b77570e176f633e787819665b00c98d2",
+      "state_blob_sha": "5964db40afe82499717697e41faedb88ddebdcd0",
+      "contribution_records": []
+    },
+    {
       "working_fork": "opensiro-contributions/code-act",
       "original_repository": "xingyaoww/code-act",
       "meta_head_sha": "2e08c822f376e8533ad679e6ae0b6879ddb50f70",
@@ -396,6 +466,20 @@
       ]
     },
     {
+      "working_fork": "opensiro-contributions/codex",
+      "original_repository": "openai/codex",
+      "meta_head_sha": "a269d89c3819a678565250f095470aaa08a1034c",
+      "state_blob_sha": "970227a6c80d0478dfe3c7671e9563059c711a62",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/cogitator",
+      "original_repository": "cogitator-ai/Cogitator-AI",
+      "meta_head_sha": "8d31d81e6a22e0b2509f2bb43100c0d95afc6bd0",
+      "state_blob_sha": "df79edc9eae686b99a42402b57fcbb5b09404077",
+      "contribution_records": []
+    },
+    {
       "working_fork": "opensiro-contributions/cognee-community",
       "original_repository": "topoteretes/cognee-community",
       "meta_head_sha": "9d8a354d2adb4459394f113a488db776cf55b3bd",
@@ -406,6 +490,13 @@
           "record_sha": "fef6ac8e353aea0046a37db9fcbab4ff817a04e5"
         }
       ]
+    },
+    {
+      "working_fork": "opensiro-contributions/connectonion",
+      "original_repository": "openonion/connectonion",
+      "meta_head_sha": "962bdca064a6a66a100728f86150826f3b6f4337",
+      "state_blob_sha": "7705db4b7f18e906ebe9907a580451ab0957a4f7",
+      "contribution_records": []
     },
     {
       "working_fork": "opensiro-contributions/crewdeck",
@@ -432,6 +523,13 @@
       ]
     },
     {
+      "working_fork": "opensiro-contributions/cyber-ai-team",
+      "original_repository": "Hyper-AI-Lab/cyber-ai-team",
+      "meta_head_sha": "2e2799294a2fcdedef0a9f215c662f26363419d5",
+      "state_blob_sha": "c5c5c0437bded2cdeb1ab1df2e4ff0127ffe3799",
+      "contribution_records": []
+    },
+    {
       "working_fork": "opensiro-contributions/dark-factory",
       "original_repository": "ruslantrachuk/dark-factory",
       "meta_head_sha": "6f7313d983772f6a1a378374d5b1e503080c8d6a",
@@ -442,6 +540,27 @@
           "record_sha": "a6b61013ddd6d7455b29c5744324f5e96e0cce2e"
         }
       ]
+    },
+    {
+      "working_fork": "opensiro-contributions/deepseek-harness",
+      "original_repository": "deepseek-ai/deepseek-harness",
+      "meta_head_sha": "3e8e34e5364f7469884ace8846e366ddb6fd79f7",
+      "state_blob_sha": "a71c42f512516e9ab4be1b05458f36be34bc4992",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/deer-flow",
+      "original_repository": "bytedance/deer-flow",
+      "meta_head_sha": "ef8e72021e2f3a677acbbcf54f774575c77bf1ce",
+      "state_blob_sha": "b533799d2d48ff9b224584f14d2f28fbb2674dae",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/dsh-agent-teams",
+      "original_repository": "NanmiCoder/dsh-agent-teams",
+      "meta_head_sha": "75b978ffb41c83743c2a82a6cc4a9692fd7e08ab",
+      "state_blob_sha": "f2a1bf8e396c0a2684e57d77b937f1911a3b6423",
+      "contribution_records": []
     },
     {
       "working_fork": "opensiro-contributions/dsh-harness-one",
@@ -504,8 +623,22 @@
       ]
     },
     {
+      "working_fork": "opensiro-contributions/filament",
+      "original_repository": "invertibleMatrix/filament",
+      "meta_head_sha": "ac41e82b175c8ffe0ab79a0e5847784e83a1933c",
+      "state_blob_sha": "1d7c9d014f25b8e34eccb8ae7370a79ec8acef3d",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/formwork",
+      "original_repository": "makariim/formwork",
+      "meta_head_sha": "6c654d4111d9222e6caa860eec93e1077b829335",
+      "state_blob_sha": "a63fb6174bc0c3fe9e26c2a9cd6dc0830daffcbd",
+      "contribution_records": []
+    },
+    {
       "working_fork": "opensiro-contributions/friday",
-      "original_repository": "splashxmoon/friday",
+      "original_repository": "splashxmoon/friday-code",
       "meta_head_sha": "78e8aee612a352cbb6a5fa8b2cca8e72db0b0764",
       "state_blob_sha": "ed11d9176944f9f7dc2e70ca45f5d32f4cf7f89d",
       "contribution_records": [
@@ -514,6 +647,48 @@
           "record_sha": "1beae2041c17e6093054304eb3a2d89f194ddf43"
         }
       ]
+    },
+    {
+      "working_fork": "opensiro-contributions/gascity",
+      "original_repository": "gastownhall/gascity",
+      "meta_head_sha": "39c5143f1e3d9381ef8dcc5d3e093089fe59b032",
+      "state_blob_sha": "8bd4116b5d7760635876d19d2f261e54e28059cb",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/gastown",
+      "original_repository": "gastownhall/gastown",
+      "meta_head_sha": "f88626f63b5765d63ff180b20aea2f00bffa8cc2",
+      "state_blob_sha": "b996361e3fcc7e17856d8629d4354dd62051adf0",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/gemini-cli",
+      "original_repository": "google-gemini/gemini-cli",
+      "meta_head_sha": "f7529249566502e2580efd92896ce5a61e420269",
+      "state_blob_sha": "215338191c3948bed67917de0d19569d40e47f84",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/gh-aw",
+      "original_repository": "github/gh-aw",
+      "meta_head_sha": "2ff500a813e6d415a7d162923b6600293c297beb",
+      "state_blob_sha": "c613fa4bfe9c7c2f5f4dab35a070753191b0487c",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/goose",
+      "original_repository": "aaif-goose/goose",
+      "meta_head_sha": "e0ce1dd70c9c6480a7a01fb2ad20e24197af77ec",
+      "state_blob_sha": "91ae4d2c82ce180b5ecb591b0e493f70453fd0cc",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/harness-sdk",
+      "original_repository": "strands-agents/harness-sdk",
+      "meta_head_sha": "b33f29eed5558877848fc43b3342509b7fa682cf",
+      "state_blob_sha": "2b151d5fc87fd665847eefa8fe83759e5ff0e080",
+      "contribution_records": []
     },
     {
       "working_fork": "opensiro-contributions/harness2",
@@ -552,6 +727,34 @@
       ]
     },
     {
+      "working_fork": "opensiro-contributions/hermes-agent",
+      "original_repository": "NousResearch/hermes-agent",
+      "meta_head_sha": "b6510728f79a1dbaa399763b3d3a0388b7b85357",
+      "state_blob_sha": "17307be8e512f5dfb284aabbf792f960cc162c8f",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/jcode",
+      "original_repository": "1jehuang/jcode",
+      "meta_head_sha": "c598fbe7f2af1af30f328507091c1d8c229f22c8",
+      "state_blob_sha": "1ff170c00fce226ef109e9d6178d5d54d0bc2867",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/keel",
+      "original_repository": "agent-sh/keel",
+      "meta_head_sha": "c9e6aa183f8af147e29ec594bb904f21f45c6e8e",
+      "state_blob_sha": "a578e4e6151d90af107292731d43fd312ffd6020",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/kelir",
+      "original_repository": "adhikasp/kelir",
+      "meta_head_sha": "974f2701a4a3ab587df720c61a45c4f73a0a1cdb",
+      "state_blob_sha": "f6e7da0e262d54f7f12142913f8b30d9975a7e29",
+      "contribution_records": []
+    },
+    {
       "working_fork": "opensiro-contributions/kit",
       "original_repository": "speakeasy-api/kit",
       "meta_head_sha": "f9d3b9d26a1dac82aa7372f2ce88d22c868f6cb2",
@@ -562,6 +765,13 @@
           "record_sha": "9c233c4777b8efd968c25b3df68d50e1499faffd"
         }
       ]
+    },
+    {
+      "working_fork": "opensiro-contributions/konductor",
+      "original_repository": "aws-solutions/konductor",
+      "meta_head_sha": "4f3ad92bbcfe1f859c7a6c78b3c3e2ff78e97b23",
+      "state_blob_sha": "e43a783475cd6a436408787792fdb52c2da358cf",
+      "contribution_records": []
     },
     {
       "working_fork": "opensiro-contributions/kram",
@@ -588,6 +798,20 @@
       ]
     },
     {
+      "working_fork": "opensiro-contributions/langchain",
+      "original_repository": "langchain-ai/langchain",
+      "meta_head_sha": "e765eb4751aaef2e8ba9d49e9530670b4a7359a2",
+      "state_blob_sha": "a0de3f70a0dbd00312200ed4678443462bd143f9",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/langflow",
+      "original_repository": "langflow-ai/langflow",
+      "meta_head_sha": "6e2673d3a4189b929e88cfa688052980b772f46e",
+      "state_blob_sha": "ece38c60b27a3684876e5ec379c4df7eea3ad00f",
+      "contribution_records": []
+    },
+    {
       "working_fork": "opensiro-contributions/maref",
       "original_repository": "maref-org/maref",
       "meta_head_sha": "a560d8712122e9c6ac1d091cf0088e54d5423b7f",
@@ -598,6 +822,13 @@
           "record_sha": "4ba3fdb1334b87d4ba96115c4dba50cd5b2c73e9"
         }
       ]
+    },
+    {
+      "working_fork": "opensiro-contributions/marius-juston--agent-harness",
+      "original_repository": "Marius-Juston/agent-harness",
+      "meta_head_sha": "e2e76548df57e8d3e16361614371b83c8a85bdfb",
+      "state_blob_sha": "7b5fae744bc3015edd546d7334595fe3156397e1",
+      "contribution_records": []
     },
     {
       "working_fork": "opensiro-contributions/marveen",
@@ -624,6 +855,20 @@
       ]
     },
     {
+      "working_fork": "opensiro-contributions/metaswarm",
+      "original_repository": "dsifry/metaswarm",
+      "meta_head_sha": "ab49c3269ea3efe5e3dba4f5b77975f68ee83f80",
+      "state_blob_sha": "cb0654086d299edd1e47e4426c877ad360ed98a4",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/mini-harness",
+      "original_repository": "dmoka/mini-harness",
+      "meta_head_sha": "48193efa726fa31fea9894288cb08687423c3803",
+      "state_blob_sha": "bc50ff8a0e51e4f2f55303d66771f77613cc6c85",
+      "contribution_records": []
+    },
+    {
       "working_fork": "opensiro-contributions/oh-my-agent",
       "original_repository": "first-fluke/oh-my-agent",
       "meta_head_sha": "13b274f4b722836dd92c691505019896be5868cb",
@@ -648,10 +893,17 @@
       ]
     },
     {
+      "working_fork": "opensiro-contributions/oi",
+      "original_repository": "egoist/oi",
+      "meta_head_sha": "a67f5630136c0aa3fd33312ca9084dffed9275df",
+      "state_blob_sha": "0d67cd83b5890f8aac611710285faecfe916b68f",
+      "contribution_records": []
+    },
+    {
       "working_fork": "opensiro-contributions/openclaw",
       "original_repository": "openclaw/openclaw",
-      "meta_head_sha": "9f6c3d86f9d2c05a5a100b12600a16e1b886d678",
-      "state_blob_sha": "aff47150dbc80fdb22a0c70d7009c1b38786802a",
+      "meta_head_sha": "c93ac31a02e7c5b3d1aa7fde5df77c5ccfe29cc8",
+      "state_blob_sha": "8a40881a157feb6c589636eda264758388c65b47",
       "contribution_records": [
         {
           "id": "openclaw-embedded-mcp-tool-approvals",
@@ -668,10 +920,31 @@
       ]
     },
     {
+      "working_fork": "opensiro-contributions/opencode",
+      "original_repository": "anomalyco/opencode",
+      "meta_head_sha": "1c2e58343f20ee62bc7c2738b07cb03a75efa704",
+      "state_blob_sha": "d9c30ab4ed9514c619561444b10ebc3cf688e275",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/openinterpreter",
+      "original_repository": "openinterpreter/openinterpreter",
+      "meta_head_sha": "688da8eae6c8063117d84dafeb3c7840c6e82332",
+      "state_blob_sha": "4625bea79dcbbd3825f85960989b890fc2273bbd",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/orca",
+      "original_repository": "stablyai/orca",
+      "meta_head_sha": "d70845b734e1e392907ea4039539b240faf0b0ae",
+      "state_blob_sha": "922550efab0c95d0c17c8ce66acc765c5639cf92",
+      "contribution_records": []
+    },
+    {
       "working_fork": "opensiro-contributions/paperclip",
       "original_repository": "paperclipai/paperclip",
-      "meta_head_sha": "40092db1fc0f065d2414e9867ec9a4d60345d479",
-      "state_blob_sha": "63693978aafbdc565a58a308044fb612f3e487ee",
+      "meta_head_sha": "a130e7c1cb86bf3c4f11a52a3957067bede98bda",
+      "state_blob_sha": "d74feb6bfe69d49af5611e08fe14b0dbe91e3feb",
       "contribution_records": [
         {
           "id": "paperclip-s3-s4-adaptive-resource-feedback",
@@ -698,6 +971,20 @@
           "record_sha": "b1e80349b5266dbad0554e5d48dc276052fc4efb"
         }
       ]
+    },
+    {
+      "working_fork": "opensiro-contributions/pi",
+      "original_repository": "earendil-works/pi",
+      "meta_head_sha": "891e97e748b1c7d145c3d7bb350d81cd23fb7285",
+      "state_blob_sha": "2f375d3ca77579e2dc767d1d67bb27956c87e806",
+      "contribution_records": []
+    },
+    {
+      "working_fork": "opensiro-contributions/pi-go",
+      "original_repository": "dimetron/pi-go",
+      "meta_head_sha": "2d38caa2b502952b0d06e890f4c81ab748ad2011",
+      "state_blob_sha": "b65ce6871a74f49ff222b34f2297ecde3e481dd0",
+      "contribution_records": []
     },
     {
       "working_fork": "opensiro-contributions/pi-loop-studio-orchestra",
@@ -748,6 +1035,13 @@
       ]
     },
     {
+      "working_fork": "opensiro-contributions/ruflo",
+      "original_repository": "ruvnet/ruflo",
+      "meta_head_sha": "63834b1ad870f71ae6a6796a7d90c6c39fea8d8f",
+      "state_blob_sha": "b118c2b2ef845f55ccdaf7b95b1cc47eaec12405",
+      "contribution_records": []
+    },
+    {
       "working_fork": "opensiro-contributions/scion",
       "original_repository": "GoogleCloudPlatform/scion",
       "meta_head_sha": "23240199d1225393da777a755c9a164e32634613",
@@ -758,6 +1052,13 @@
           "record_sha": "4329eeab9f768e3a27f9a8afe70cc5eb220a3874"
         }
       ]
+    },
+    {
+      "working_fork": "opensiro-contributions/semantic-kernel",
+      "original_repository": "microsoft/semantic-kernel",
+      "meta_head_sha": "e271f48d7ce5bb0c80fdf69f7275269acb6df6af",
+      "state_blob_sha": "c3366dbc1ea8f37de76d718c7ce24c3e158093cd",
+      "contribution_records": []
     },
     {
       "working_fork": "opensiro-contributions/shep",
@@ -800,6 +1101,13 @@
       ]
     },
     {
+      "working_fork": "opensiro-contributions/voltagent",
+      "original_repository": "VoltAgent/voltagent",
+      "meta_head_sha": "ed527d42d1b24e9754ff3e64b780c13ab3ddcffd",
+      "state_blob_sha": "ba85becc258cc6f2f12a8136dd5d8cffa914817f",
+      "contribution_records": []
+    },
+    {
       "working_fork": "opensiro-contributions/voly",
       "original_repository": "voly-codes/voly",
       "meta_head_sha": "30ae67e553cc1f01769a08079165277373fb763a",
@@ -839,10 +1147,10 @@
   "external_pr_readbacks": [
     {
       "url": "https://github.com/0xNyk/lacp/pull/128",
-      "status": "OPEN",
+      "status": "MERGED",
       "published_at": "2026-11-10T17:30:53+00:00",
-      "merged_at": null,
-      "closed_at": null,
+      "merged_at": "2026-12-25T20:58:18+00:00",
+      "closed_at": "2026-12-25T20:58:18+00:00",
       "closed_with_approval_review": false
     },
     {
@@ -1071,10 +1379,10 @@
     },
     {
       "url": "https://github.com/Phoenixrr2113/agent-harness/pull/1",
-      "status": "OPEN",
+      "status": "MERGED",
       "published_at": "2026-10-24T18:18:10+00:00",
-      "merged_at": null,
-      "closed_at": null,
+      "merged_at": "2026-12-08T16:37:54+00:00",
+      "closed_at": "2026-12-08T16:37:54+00:00",
       "closed_with_approval_review": false
     },
     {
@@ -1118,7 +1426,7 @@
       "closed_with_approval_review": false
     },
     {
-      "url": "https://github.com/splashxmoon/friday/pull/23",
+      "url": "https://github.com/splashxmoon/friday-code/pull/23",
       "status": "MERGED",
       "published_at": "2026-11-10T17:30:59+00:00",
       "merged_at": "2026-11-10T17:47:58+00:00",
@@ -1183,8 +1491,8 @@
     }
   ],
   "artifact_sha256": {
-    "docs/activity.svg": "eed66b18618a8b3489e54cbe60a0415a2866c665c031f5ac600a9d741e2a2e52",
-    "docs/ACTIVITY.md": "30e1e5b230a96d112da7698740bb22136ae200bdb0733bc205fba3aa22f8513b"
+    "docs/activity.svg": "45d54c359e6217fca56e3db8eda41a9ebf96a59bbd13713b300cd609485f9c89",
+    "docs/ACTIVITY.md": "f1379b37f9b6f98282632506f54aa70379adb339afcd3eec8193ddf719da77d7"
   },
   "interpretation": "Metadata-linked PR activity, not historical completeness or verified deployed benefit"
 }
