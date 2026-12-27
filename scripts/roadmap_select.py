@@ -20,6 +20,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from aggregate import APIError, GitHub, api
+from source_revision import is_source_revision
 from roadmap_view import read_text
 
 INDEX = "opensiro/vsm-harness-index"
@@ -80,7 +81,7 @@ def load_index(client, local_dir=None, index_sha=None):
             raise ValueError("invalid Index autonomy vector")
         if ident in keys or ident not in catalog or catalog[ident]["repository"].lower() != source.lower():
             raise ValueError("Index RANKINGS and catalog identity mismatch: " + ident)
-        if not SHA.fullmatch(catalog[ident]["review_ref"]):
+        if not is_source_revision(catalog[ident].get("review_ref")):
             raise ValueError("invalid historical review_ref")
         keys.add(ident)
         rows.append({"id": ident, "project": title, "original": original,

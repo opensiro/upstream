@@ -12,6 +12,7 @@ import re
 from urllib.parse import urlsplit
 
 from contribution_classification import ORIGIN_TYPES
+from source_revision import REVISION_TOKEN
 
 LABELS = (
     "Working fork",
@@ -150,8 +151,8 @@ def validate_pr_links(body: str, stage: str = "new") -> list[str]:
         if not date or not re.search(r"\b\d{4}-\d{2}-\d{2}\b", date):
             errors.append("Assessment date: missing reviewed_at date")
         source = field(body, "Assessed source revision")
-        if not source or not re.search(r"\b[0-9a-f]{40}\b", source):
-            errors.append("Assessed source revision: missing 40-character review_ref")
+        if not source or not REVISION_TOKEN.search(source):
+            errors.append("Assessed source revision: missing 40- or 64-digit review_ref")
     if "without a separate human approval of this PR" in body:
         errors.append("Historical standing-mandate disclosure is not permitted in new review-gated text")
     return errors

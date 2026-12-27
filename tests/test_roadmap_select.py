@@ -92,6 +92,19 @@ class SelectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             load_index(FakeGitHub(), self.path, "main")
 
+    def test_full_source_ids_do_not_change_the_index_pin_contract(self):
+        path = self.path / "data/catalog.psv"
+        long_ref = "a" * 40 + "F" * 24
+        path.write_text(CATALOG.replace("a" * 40, long_ref))
+        rows = self.load()
+        self.assertEqual([row["review_ref"] for row in rows], [long_ref, "c" * 40])
+        with self.assertRaisesRegex(ValueError, "Index commit pin"):
+            load_index(FakeGitHub(), self.path, long_ref)
+        for ref in ("", "a" * 39, "a" * 41, "a" * 63, "a" * 65, "z" * 64):
+            with self.subTest(ref=ref), self.assertRaisesRegex(ValueError, "review_ref"):
+                path.write_text(CATALOG.replace("a" * 40, ref))
+                self.load()
+
     def test_index_catalog_mismatch_is_fatal(self):
         p = self.path / "data/catalog.psv"
         p.write_text(p.read_text().replace("sample/orchestra", "another/orchestra"))

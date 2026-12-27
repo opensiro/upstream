@@ -15,6 +15,7 @@ from urllib.parse import quote
 from assessment_freshness import verify_assessment_freshness
 from aggregate import APIError, api, check_state, read_file, REPOSITORY
 from roadmap_view import CASE_ID, SHA, read_text
+from source_revision import SOURCE_REVISION, is_source_revision
 from validate_capability_roadmap import value
 from validate_roadmap_publication import check_publication_ready, REQUIRED_FILES
 
@@ -33,10 +34,10 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def current_head(client, repo, branch):
+def current_head(client, repo, branch, *, pattern=SHA):
     ref = client.get(api(repo, "git/ref/heads/" + quote(branch, safe="/")))
     head = (ref.get("object") or {}).get("sha")
-    if not isinstance(head, str) or not SHA.fullmatch(head):
+    if not isinstance(head, str) or not pattern.fullmatch(head):
         raise ValueError("unverified branch HEAD: " + repo + "/" + branch)
     return head
 
@@ -48,7 +49,7 @@ def original_head(client, original):
     branch = info.get("default_branch")
     if not isinstance(branch, str) or not branch:
         raise ValueError("original default branch unverified")
-    return current_head(client, original, branch)
+    return current_head(client, original, branch, pattern=SOURCE_REVISION)
 
 
 def candidate_destination(original, fork, action, destination=None):
@@ -122,7 +123,7 @@ def verify_persisted_case(client, fork, case_id, case_ref, original, source_head
     if (not isinstance(fork, str) or not REPOSITORY.fullmatch(fork)
             or fork.split("/")[0] != "opensiro-contributions"
             or not REPOSITORY.fullmatch(original) or not CASE_ID.fullmatch(case_id)
-            or not SHA.fullmatch(case_ref or "") or not SHA.fullmatch(source_head or "")
+            or not SHA.fullmatch(case_ref or "") or not is_source_revision(source_head)
             or not HEX64.fullmatch(history_sha or "")):
         raise ValueError("verified fork, case, metadata/source pins and history digest required")
     destination = candidate_destination(original, fork, action, destination)

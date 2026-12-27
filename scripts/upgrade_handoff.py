@@ -13,6 +13,7 @@ import re
 from urllib.parse import urlsplit
 
 from contribution_classification import validate_new_contribution
+from source_revision import is_source_revision, mentions_revision
 from validate_upgrade_pr_links import NO_REVIEW_PREVIEW, field, validate_pr_links
 
 SHA40 = re.compile(r"^[a-f0-9]{40}$")
@@ -56,7 +57,8 @@ def render_handoff(*, contribution: dict, state: dict, fork: str,
     if not REPO.fullmatch(source):
         raise ValueError("Invalid selected original repository")
     selected_rev = contribution.get("source_revision", "")
-    _sha("Pinned original source", selected_rev)
+    if not is_source_revision(selected_rev):
+        raise ValueError("Pinned original source: expected a full 40- or 64-digit commit ID")
     evidence = contribution.get("classification_evidence", [])
     source_issues = [u for u in evidence if ISSUE.fullmatch(u) and ISSUE.fullmatch(u).group(1).lower() == source.lower()]
     if not source_issues:
@@ -165,7 +167,7 @@ def validate_body_against_handoff(*, body: str, stage: str, fork: str,
             errors.append("VSM assessment: wrong pinned Index evidence")
         if pin["reviewed_at"] not in str(field(body, "Assessment date") or ""):
             errors.append("Assessment date: mismatch with pinned Index review")
-        if pin["assessed_source_revision"] not in str(field(body, "Assessed source revision") or ""):
+        if not mentions_revision(field(body, "Assessed source revision") or "", pin["assessed_source_revision"]):
             errors.append("Assessed source revision: mismatch with pinned Index review")
     if errors:
         raise ValueError("PR_BLOCKED_NO_WRITE: " + "; ".join(dict.fromkeys(errors)))

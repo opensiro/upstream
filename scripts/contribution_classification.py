@@ -11,6 +11,8 @@ import json
 from pathlib import Path
 import re
 
+from source_revision import SOURCE_REVISION, is_source_revision
+
 ORIGIN_TYPES = (
     "ASSESSMENT_DERIVED",
     "ASSESSMENT_INFORMED",
@@ -23,6 +25,14 @@ PINNED_INDEX = re.compile(
 SOURCE_URL = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:issues|pull)/[1-9]\d*/?$")
 PINNED_EVIDENCE = re.compile(
     r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:blob|commit)/[a-f0-9]{40}(?:/[^?#\s]+)?$")
+
+
+def original_evidence(url, original):
+    """Allow a full source pin only for the declared original project."""
+    if not isinstance(original, str) or not re.fullmatch(r"[\w.-]+/[\w.-]+", original, re.ASCII):
+        return False
+    return re.fullmatch(r"https://github\.com/" + re.escape(original) + r"/(?:blob|commit)/"
+                        + SOURCE_REVISION.pattern + r"(?:/[^?#\s]+)?", url, re.IGNORECASE | re.ASCII)
 
 
 def _day(value):
@@ -50,7 +60,8 @@ def classification(item):
     evidence = item.get("classification_evidence")
     if not isinstance(evidence, list) or not all(
             isinstance(url, str) and (SOURCE_URL.fullmatch(url) or PINNED_EVIDENCE.fullmatch(url)
-                                      or PINNED_INDEX.fullmatch(url))
+                                      or PINNED_INDEX.fullmatch(url)
+                                      or original_evidence(url, item.get("original_repository")))
             for url in evidence):
         raise ValueError("classification_evidence must be a list of verifiable source URLs")
     if label != "INSUFFICIENT" and not evidence:
@@ -63,7 +74,7 @@ def classification(item):
         if not isinstance(pin, dict) or not PINNED_INDEX.fullmatch(pin.get("url", "")):
             raise ValueError("assessment origin requires an immutable Index assessment URL")
         _day(pin.get("reviewed_at"))
-        if not re.fullmatch(r"[a-f0-9]{40}", str(pin.get("assessed_source_revision", ""))):
+        if not is_source_revision(pin.get("assessed_source_revision")):
             raise ValueError("assessment origin requires a pinned assessed source revision")
         if pin["url"] not in evidence:
             raise ValueError("Index pin must be included in classification_evidence")

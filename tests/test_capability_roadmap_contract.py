@@ -52,6 +52,14 @@ class CapabilityRoadmapReceiptTests(unittest.TestCase):
     def test_source_pinned_fixture_passes(self):
         self.assertEqual(validate(RECEIPT), [])
 
+    def test_source_pins_allow_long_ids_but_index_blob_stays_fixed(self):
+        receipt = RECEIPT.replace("a" * 40, "a" * 64).replace("d" * 40, "d" * 64)
+        self.assertEqual(validate(receipt), [])
+        self.assertIn("invalid format: Accepted assessment blob SHA",
+                      validate(receipt.replace("c" * 40, "c" * 64)))
+        self.assertIn("invalid format: Accepted review ref",
+                      validate(receipt.replace("d" * 64, "d" * 63)))
+
     def test_missing_original_pin_fails(self):
         broken = re.sub(r"(?m)^- Original HEAD: .+$", "- Original HEAD: missing", RECEIPT)
         self.assertIn("invalid format: Original HEAD", validate(broken))

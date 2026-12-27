@@ -29,6 +29,16 @@ class TypeTests(unittest.TestCase):
         self.assertEqual(check_contribution(r, ".opensiro/contributions/"+r["id"]+".json", r["original_repository"]),
                          r["external_prs"])
 
+    def test_long_source_links_do_not_expand_index_or_prediction_pins(self):
+        record = sample()
+        url = "https://github.com/browser-use/browser-harness/blob/" + "f" * 64 + "/README.md"
+        record["classification_evidence"].append(url)
+        self.assertEqual(validate_new_contribution(record), "GENERAL_UPSTREAM")
+        for invalid in (url.replace("browser-use", "other"), PIN.replace("a" * 40, "a" * 64),
+                        PREDICTION.replace("b" * 40, "b" * 64)):
+            with self.subTest(url=invalid), self.assertRaisesRegex(ValueError, "classification_evidence"):
+                validate_new_contribution(dict(record, classification_evidence=[NATIVE, invalid]))
+
     def test_v1_legacy_is_visible_but_not_valid_for_new_writes(self):
         r = sample()
         r["schema_version"] = 1

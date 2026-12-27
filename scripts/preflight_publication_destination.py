@@ -11,6 +11,8 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
+from source_revision import is_source_revision
+
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 KINDS = ("fork_issue", "original_issue", "original_discussion")
 
@@ -135,9 +137,9 @@ def feature_form_payload_errors(spec, title, body):
 
 def expected_source_head_errors(expected, actual):
     """Require same observed original default-branch SHA for publication attempts."""
-    if not expected or not re.fullmatch(r"[0-9a-f]{40}", expected):
+    if not is_source_revision(expected):
         return ["ORIGINAL_SOURCE_HEAD_NOT_PINNED"]
-    if not actual or not re.fullmatch(r"[0-9a-f]{40}", actual):
+    if not is_source_revision(actual):
         return ["ORIGINAL_SOURCE_HEAD_NOT_VERIFIED"]
     if expected != actual:
         return ["ORIGINAL_SOURCE_HEAD_DRIFTED"]
@@ -207,7 +209,7 @@ def pinned_head(repo, branch):
     if not branch:
         raise RuntimeError("DEFAULT_BRANCH_UNVERIFIED")
     sha = gh_api(f"repos/{repo}/branches/{branch}")["commit"]["sha"]
-    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+    if not is_source_revision(sha):
         raise RuntimeError("DEFAULT_BRANCH_HEAD_UNVERIFIED")
     return sha
 

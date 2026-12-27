@@ -6,6 +6,7 @@ import json
 import os
 import re
 from pathlib import Path
+from source_revision import is_source_revision, mentions_revision
 from validate_capability_roadmap import value
 from aggregate import GitHub
 from gh_readonly_transport import GhReadOnlyTransport
@@ -167,7 +168,7 @@ def check_payload(kind, case, repo, ref, title, body, source_head="", native_mar
     if TITLE_MARKER in body or "**Public fork Issue body (draft only):**" in body:
         errors.append("draft-only publication instructions remain in body")
     errors += unfilled_placeholders(title + "\n" + body, "public payload")
-    if source_head and (not re.fullmatch(r"[0-9a-f]{40}", source_head) or source_head not in body):
+    if source_head and (not is_source_revision(source_head) or not mentions_revision(body, source_head)):
         errors.append("observed current original HEAD is not in published body")
     if kind == "fork":
         try:
@@ -199,12 +200,14 @@ def check_payload(kind, case, repo, ref, title, body, source_head="", native_mar
             if len(rows) != 1 or rows[0].strip() != vector.get(fn):
                 errors.append("external accepted vector row mismatch: " + fn)
         index_commit = accepted_index_commit(receipt)
-        if not index_commit or index_commit not in body:
+        if not index_commit or not mentions_revision(body, index_commit):
             errors.append("external missing or conflicting historical pin: Accepted Index commit")
-        for key in ("Accepted assessment blob SHA", "Accepted review ref", "Accepted reviewed at"):
-            v = value(receipt, key)
-            if not v or v not in body:
+        for key in ("Accepted assessment blob SHA", "Accepted review ref"):
+            if not mentions_revision(body, value(receipt, key)):
                 errors.append("external missing historical pin: " + key)
+        reviewed_at = value(receipt, "Accepted reviewed at")
+        if not reviewed_at or reviewed_at not in body:
+            errors.append("external missing historical pin: Accepted reviewed at")
         profile_version, skills_version = accepted_profile_skills_versions(receipt)
         for key, observed in (("Accepted Profile version", profile_version),
                               ("Accepted Methodology version", skills_version)):
