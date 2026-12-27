@@ -80,7 +80,7 @@ Use the following *additive* disclosure after the target repository's required P
 
 **VSM assessment (when verified):** [Current record](https://github.com/opensiro/vsm-harness-index/blob/main/<ASSESSMENT_PATH>) · [Pinned record](https://github.com/opensiro/vsm-harness-index/blob/<ASSESSMENT_INDEX_SHA>/<ASSESSMENT_PATH>)
 **Assessment date:** <YYYY-MM-DD from reviewed_at>
-**Assessed source revision:** `<40-character review_ref>`
+**Assessed source revision:** `<40- or 64-character review_ref>`
 **Assessment relationship:** <context only | demonstrably prior pinned prediction used to formulate this improvement>
 **Native validation:** <commands, exact results, limitations>
 
@@ -93,7 +93,7 @@ Use the following *additive* disclosure after the target repository's required P
 - **Required for every new external Upgrade PR:** the actual `opensiro-contributions` fork URL, correct product branch, final 40-character head-SHA commit URL, existing fork-local review PR URL, and pinned `opensiro/meta` contribution-record URL. Do **not** substitute `opensiro/upstream`, `opensiro-promotion`, the original third-party repo, a personal fork, `PR_PROPOSAL.md`, a placeholder, or a plain text mention for these links.
 - Verify same-fork identity for **all five links**, direct fork parent, native tests, current commit SHA, meta SHA and stable ID, and check that the linked review PR contains the exact prospective external title/body. A changed diff/title/body requires renewed readback and exact current-conversation approval.
 - The **fork-local draft** can temporarily say `NOT_CREATED — awaiting exact fork-local PR consent` for its own not-yet-existing review PR; the review link becomes obligatory **before a new external submission**. Already-published legacy cases may explicitly state `NOT_CREATED — historical PR; no prior fork-local review PR`, without pretending they met the new prospective gate.
-- Treat missing links, mismatched fork names, unverified 40-character SHA, placeholders, inaccessible artifacts, or an invented review PR URL as `PR_BLOCKED_NO_WRITE` for **new publication**. Report the precise failure. Use the repository's source-only [PR disclosure link validator](../scripts/validate_upgrade_pr_links.py) as a structural aid; it does **not** verify live GitHub identity, native test truth, reviewer approval or permissions.
+- Treat missing links, mismatched fork names, unverified 40-character implementation SHA, placeholders, inaccessible artifacts, or an invented review PR URL as `PR_BLOCKED_NO_WRITE` for **new publication**. Report the precise failure. Use the repository's source-only [PR disclosure link validator](../scripts/validate_upgrade_pr_links.py) as a structural aid; it does **not** verify live GitHub identity, native test truth, reviewer approval or permissions.
 
 ### Verification and non-claims
 

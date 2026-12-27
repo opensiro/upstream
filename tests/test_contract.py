@@ -116,7 +116,7 @@ class ContractTests(unittest.TestCase):
             "Assessment date",
             "reviewed_at",
             "Assessed source revision",
-            "40-character review_ref",
+            "40- or 64-character review_ref",
             "Assessment relationship",
             "Native validation",
             "Human/publication status",

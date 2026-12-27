@@ -53,7 +53,7 @@ challenging design hypotheses, **not a product-quality, safety or maturity score
 
 **Historical assessment:** [accepted Opensiro Index assessment permalink] ·
 [Index commit SHA] · [assessment blob SHA] · reviewed [YYYY-MM-DD] ·
-original `review_ref`: [40-character commit] · Profile [version] ·
+original `review_ref`: [full 40- or 64-character commit] · Profile [version] ·
 Skills Methodology [version].
 
 **Boundary:** [system-in-focus, recursion, supported first-party runtime/deployment modes].
