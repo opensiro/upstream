@@ -26,7 +26,9 @@ from roadmap_view import read_text
 INDEX = "opensiro/vsm-harness-index"
 FORK_ORG = "opensiro-contributions"
 SHA = re.compile(r"^[0-9a-f]{40}$")
-LINK = re.compile(r"^\| [0-9]+ \| <a id=\"([^\"]+)\"></a>\[(.*?)\]\((assessments/[^)]+)\) \(\[source\]\((https://github.com/([^/)]+/[^/)]+))\)\) \| ")
+ENTRY = r'<a id="([^"]+)"></a>\[(.*?)\]\((assessments/[^)]+)\) \(\[source\]\((https://github.com/([^/)]+/[^/)]+))\)\) \| '
+LINK = re.compile(r"^\| [0-9]+ \| " + ENTRY)
+SUMMARY = re.compile(r"^\| " + ENTRY)
 PERMISSIVE = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unlicense", "CC0-1.0"}
 COPYLEFT = {"GPL-2.0", "GPL-3.0", "LGPL-2.1", "LGPL-3.0", "AGPL-3.0", "MPL-2.0", "EPL-2.0"}
 TOPICS = {
@@ -42,9 +44,57 @@ def index_text(client, index_sha, path, local_dir=None):
     if local_dir:
         return (Path(local_dir) / path).read_text(encoding="utf-8")
     data = client.get(api(INDEX, "contents/" + path) + "?ref=" + index_sha)
-    if data.get("encoding") != "base64" or data.get("type") != "file":
-        raise ValueError("Index file unavailable or not a raw GitHub file: " + path)
-    return base64.b64decode(data["content"]).decode("utf-8")
+    error = "Index file unavailable or incomplete: " + path
+    if not isinstance(data, dict) or data.get("type") != "file" or data.get("truncated"):
+        raise ValueError(error)
+    size = data.get("size")
+    # Above 1 MiB Contents can omit the body. Follow the exact object ID,
+    # never a moving download URL or an unpinned branch.
+    if data.get("encoding") == "none":
+        blob = data.get("sha")
+        if not isinstance(blob, str) or not SHA.fullmatch(blob) or type(size) is not int:
+            raise ValueError(error)
+        data = client.get(api(INDEX, "git/blobs/" + blob))
+        if (not isinstance(data, dict) or data.get("sha") != blob
+                or data.get("size") != size or data.get("truncated")):
+            raise ValueError(error)
+    if data.get("encoding") != "base64" or not isinstance(data.get("content"), str):
+        raise ValueError(error)
+    raw = base64.b64decode("".join(data["content"].split()), validate=True)
+    if size is not None and (type(size) is not int or len(raw) != size):
+        raise ValueError(error)
+    return raw.decode("utf-8")
+
+
+def check_index_counts(metrics, catalog_count, included_count):
+    """Detect a partial table before filtering or probing any original."""
+    if (not isinstance(metrics, dict) or type(metrics.get("schema_version")) is not int
+            or metrics["schema_version"] != 1 or not isinstance(metrics.get("corpus"), dict)):
+        raise ValueError("invalid Index data/metrics.json corpus or schema version")
+    for key, actual in (("catalog_entries", catalog_count),
+                        ("included_assessments", included_count)):
+        expected = metrics["corpus"].get(key)
+        if type(expected) is not int or expected != actual:
+            raise ValueError(f"Index data/metrics.json {key}: expected {expected!r}, read {actual}")
+
+
+def check_index_summary(text, rows):
+    """Compare by ID because ranking and summary use different orders."""
+    remaining = {row["id"]: row for row in rows}
+    for line in text.splitlines():
+        if not line.startswith("| <a id="):
+            continue
+        match = SUMMARY.match(line)
+        if not match:
+            raise ValueError("Index TLDR included-row format changed")
+        ident, _, path, source, _ = match.groups()
+        row = remaining.pop(ident, None)
+        vector = line[match.end():].split(" | ", 7)[1:7]
+        if (not row or row["assessment_path"] != path
+                or row["source_url"].lower() != source.lower() or row["vector"] != vector):
+            raise ValueError("Index TLDR and RANKINGS disagree or repeat a row: " + ident)
+    if remaining:
+        raise ValueError("Index TLDR missing included row: " + next(iter(remaining)))
 
 
 def load_index(client, local_dir=None, index_sha=None):
@@ -79,8 +129,12 @@ def load_index(client, local_dir=None, index_sha=None):
         vector = vector_match.group(1).split()
         if len(vector) != 6 or any(x not in {"A", "A(P)", "C", "C(P)", "P", "—", "?"} for x in vector):
             raise ValueError("invalid Index autonomy vector")
-        if ident in keys or ident not in catalog or catalog[ident]["repository"].lower() != source.lower():
+        if (ident in keys or ident not in catalog
+                or (catalog[ident].get("repository") or "").lower() != source.lower()):
             raise ValueError("Index RANKINGS and catalog identity mismatch: " + ident)
+        if (not re.fullmatch(r"[a-z0-9_-]+", ident)
+                or path not in (f"assessments/{ident}.md", f"assessments/{ident[:2]}/{ident}.md")):
+            raise ValueError("Index assessment path does not match harness ID: " + ident)
         if not is_source_revision(catalog[ident].get("review_ref")):
             raise ValueError("invalid historical review_ref")
         keys.add(ident)
@@ -90,6 +144,9 @@ def load_index(client, local_dir=None, index_sha=None):
                      "catalog_pin_date": catalog[ident]["pinned_at"]})
     if not rows:
         raise ValueError("no accepted Index RANKINGS rows found")
+    metrics = json.loads(index_text(client, index_sha, "data/metrics.json", local_dir))
+    check_index_counts(metrics, len(catalog), len(rows))
+    check_index_summary(index_text(client, index_sha, "TLDR.md", local_dir), rows)
     # Historical popularity is a sampling aid only; do not treat it as
     # current GitHub traffic, usefulness or an Index quality rating.
     stars_file = json.loads(index_text(client, index_sha, "data/github-stars.json", local_dir))

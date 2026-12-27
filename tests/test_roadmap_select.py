@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from aggregate import APIError
-from roadmap_select import hypotheses, load_index, shortlist, rank, live_screen, markdown
+from roadmap_select import hypotheses, index_text, load_index, shortlist, rank, live_screen, markdown
 
 SHA = "b" * 40
 ORIGINAL = "sample/orchestra"
@@ -21,6 +21,10 @@ RANKINGS = """# Index accepted rows
 | 5 | <a id="orchestra"></a>[Orchestra](assessments/or/orchestra.md) ([source](https://github.com/sample/orchestra)) | 2026-Q4 | 1/6 | 0/5 | 1 | 0 | 0 | `A C — — — —` |
 | 4 | <a id="reviewer"></a>[Reviewer](assessments/re/reviewer.md) ([source](https://github.com/sample/reviewer)) | 2026-Q4 | 3/6 | 2/5 | 0 | 1 | 0 | `A A A — — P` |
 """
+TLDR = """# Included assessments in catalog order
+| <a id="reviewer"></a>[Reviewer](assessments/re/reviewer.md) ([source](https://github.com/sample/reviewer)) | 2026-Q4 | A | A | A | — | — | P | Review. |
+| <a id="orchestra"></a>[Orchestra](assessments/or/orchestra.md) ([source](https://github.com/sample/orchestra)) | 2026-Q4 | A | C | — | — | — | — | Compose. |
+"""
 CATALOG = """catalog_position|harness_id|project_name|repository|repository_created_at|source_membership|review_ref|pinned_at
 1|orchestra|Orchestra|https://github.com/sample/orchestra|2026-10-01T00:00:00Z|adapted-source|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|2026-11-18
 2|reviewer|Reviewer|https://github.com/sample/reviewer|2026-10-01T00:00:00Z|adapted-source|cccccccccccccccccccccccccccccccccccccccc|2026-11-16
@@ -28,6 +32,7 @@ CATALOG = """catalog_position|harness_id|project_name|repository|repository_crea
 STARS = {"schema_version": 1, "records": [
     {"harness_id": "orchestra", "stars": 100, "fetch_status": "ok"},
     {"harness_id": "reviewer", "stars": 10000, "fetch_status": "ok"}]}
+METRICS = {"schema_version": 1, "corpus": {"included_assessments": 2, "catalog_entries": 2}}
 
 
 class FakeGitHub:
@@ -67,8 +72,10 @@ class SelectionTests(unittest.TestCase):
         d = Path(self.temp.name)
         (d / "data").mkdir()
         (d / "RANKINGS.md").write_text(RANKINGS)
+        (d / "TLDR.md").write_text(TLDR)
         (d / "data" / "catalog.psv").write_text(CATALOG)
         (d / "data" / "github-stars.json").write_text(json.dumps(STARS))
+        (d / "data" / "metrics.json").write_text(json.dumps(METRICS))
         self.path = d
 
     def tearDown(self):
@@ -110,6 +117,94 @@ class SelectionTests(unittest.TestCase):
         p.write_text(p.read_text().replace("sample/orchestra", "another/orchestra"))
         with self.assertRaisesRegex(ValueError, "identity mismatch"):
             self.load()
+
+    def test_partial_rankings_never_reach_live_screening(self):
+        first = next(line for line in RANKINGS.splitlines() if 'id="orchestra"' in line)
+        for change in ("", first.replace("id=", "name=")):
+            client = FakeGitHub()
+            (self.path / "RANKINGS.md").write_text(RANKINGS.replace(first, change))
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "included_assessments"):
+                rank(client, index_dir=self.path, index_sha=SHA)
+            self.assertEqual(client.reads, [])
+
+    def test_misdirected_assessment_path_cannot_substitute_another_record(self):
+        for relative in ("zz/orchestra", "or/reviewer", "reviewer", "or/nested/orchestra"):
+            (self.path / "RANKINGS.md").write_text(
+                RANKINGS.replace("assessments/or/orchestra.md", f"assessments/{relative}.md"))
+            with self.subTest(path=relative), self.assertRaisesRegex(ValueError, "assessment path"):
+                self.load()
+        (self.path / "RANKINGS.md").write_text(
+            RANKINGS.replace("assessments/or/orchestra.md", "assessments/orchestra.md"))
+        (self.path / "TLDR.md").write_text(
+            TLDR.replace("assessments/or/orchestra.md", "assessments/orchestra.md"))
+        self.assertEqual(self.load()[0]["assessment_path"], "assessments/orchestra.md")
+
+    def test_equal_counts_cannot_hide_a_different_included_record_or_vector(self):
+        for old, new in (('id="orchestra"', 'id="other"'),
+                         ("or/orchestra.md", "orchestra.md"),
+                         ("sample/orchestra", "other/orchestra"),
+                         ("A | C |", "C | C |")):
+            (self.path / "TLDR.md").write_text(TLDR.replace(old, new))
+            with self.subTest(field=old), self.assertRaisesRegex(ValueError, "TLDR"):
+                self.load()
+
+    def test_missing_or_repeated_summary_rows_are_incomplete(self):
+        last = TLDR.splitlines()[-1]
+        for text in (TLDR.replace(last, ""), TLDR + last + "\n"):
+            (self.path / "TLDR.md").write_text(text)
+            with self.assertRaisesRegex(ValueError, "TLDR"):
+                self.load()
+
+    def test_counts_are_checked_separately_and_exclusions_are_permitted(self):
+        file = self.path / "data/metrics.json"
+        (self.path / "data/catalog.psv").write_text(
+            CATALOG + "3|other|Other|https://github.com/sample/other|2026-10-01T00:00:00Z|"
+            "index-addition|" + "d" * 40 + "|2026-11-18\n")
+        with self.assertRaisesRegex(ValueError, "catalog_entries"):
+            self.load()
+        file.write_text(json.dumps({"schema_version": 1, "corpus": {
+            "catalog_entries": 3, "included_assessments": 2}}))
+        self.assertEqual([row["id"] for row in self.load()], ["orchestra", "reviewer"])
+
+    def test_invalid_or_unverifiable_counts_do_not_certify_the_population(self):
+        file = self.path / "data/metrics.json"
+        for value in (None, {}, [], {"schema_version": 2, "corpus": METRICS["corpus"]},
+                      {"schema_version": 1, "corpus": None},
+                      {"schema_version": 1, "corpus": {"catalog_entries": 2, "included_assessments": 2.0}}):
+            file.write_text(json.dumps(value))
+            with self.subTest(metrics=value), self.assertRaisesRegex(ValueError, "metrics"):
+                self.load()
+
+    def test_live_and_local_readers_use_the_same_pinned_index_snapshot(self):
+        client = FakeGitHub()
+        base = "/repos/opensiro/vsm-harness-index/"
+        client.routes[base + "commits/main"] = {"sha": SHA}
+        for name in ("RANKINGS.md", "TLDR.md", "data/catalog.psv", "data/github-stars.json",
+                     "data/metrics.json"):
+            data = (self.path / name).read_bytes()
+            client.routes[base + "contents/" + name + "?ref=" + SHA] = {
+                "type": "file", "encoding": "base64", "content": base64.b64encode(data).decode()}
+        self.assertEqual(load_index(client), (SHA, self.load()))
+        self.assertCountEqual(client.reads, client.routes)
+
+    def test_large_pinned_tables_use_only_the_blob_named_by_contents(self):
+        base = "/repos/opensiro/vsm-harness-index/"
+        client = FakeGitHub()
+        blob = "d" * 40
+        data = TLDR.encode()
+        client.routes[base + "contents/TLDR.md?ref=" + SHA] = {
+            "type": "file", "encoding": "none", "sha": blob, "size": len(data)}
+        response = {"sha": blob, "encoding": "base64", "size": len(data),
+                    "content": base64.b64encode(data).decode()}
+        route = base + "git/blobs/" + blob
+        client.routes[route] = response
+        self.assertEqual(index_text(client, SHA, "TLDR.md"), TLDR)
+        self.assertEqual(client.reads, list(client.routes))
+        for bad in ({"sha": SHA}, {"encoding": "none"}, {"truncated": True},
+                    {"content": "YQ=="}, {"size": 1}, {"content": None}):
+            client.routes[route] = dict(response, **bad)
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "TLDR"):
+                index_text(client, SHA, "TLDR.md")
 
     def test_hypothesis_not_from_missing_grade_alone(self):
         self.assertEqual(hypotheses(["A", "—", "—", "—", "—", "—"]), {"s2": 1})
