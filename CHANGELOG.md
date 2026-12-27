@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- Restore dashboard and issue-watch discovery for verified plan-only forks and repositories renamed on GitHub. The reader checks the pinned metadata directory before accepting a missing contribution list, skips only a regular `.gitkeep` placeholder and verifies renames against both the parent ID and current name.
+
 - **On-demand proposal status navigation:** Add `upstream proposals status` as a read-only route through the existing publication-history projection and original feedback, with explicit Index/Upstream next-action routing and no new schedule or state.
 
 - **Mandatory Roadmap assessment freshness (MINOR candidate):** Replace the >30-calendar-day advisory with a fail-closed final-decision and outward-publication gate; material source/ownership drift or unknown freshness also requires accepted Index re-review. Preserve provisional read-only research, historical cases, Index ownership and exact publication consent. Triggered by [OpenCode #65553](https://github.com/anomalyco/opencode/issues/65553) and [Index #3855](https://github.com/opensiro/vsm-harness-index/issues/3855). No version bump or release implied.
