@@ -14,6 +14,7 @@ Before proposing another public Roadmap Issue, use the **read-only** publication
 
 - An optional direct `evidence/` directory with a verified path and pinned tree ID can sit next to the case documents. The reader never traverses this supplemental directory or treats an attachment as a publication receipt. Required top-level documents and receipt checks stay in force.
 - An older `EXTERNAL_PR_PUBLISHED` event can belong to a contribution predating the Roadmap case. Its single original PR must also appear in that contribution at the same metadata revision. Preserve `contribution_id` and leave `case_id` empty. A cited Issue does not become a published proposal.
+- The archive's `unmatched_records` counts archived URLs newly added to the inventory. A contribution with no Roadmap case keeps its own identity and does not increase this count.
 - For a verified public fork with no case directory, the old repository route and current parent must identify the same numeric repository. Confirm the absence of cases at the state revision. Preserve the archive URL and verify the current PR against that exact base repository. Reused names, ambiguous evidence and renamed repositories with case files still need review.
 
 These are read-only observations. They neither move records nor authorize a new proposal or follow-up.

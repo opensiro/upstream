@@ -409,6 +409,7 @@ def _contribution_pr(client, item, original, fork, head):
     path = f".opensiro/contributions/{ident}.json"
     record, blob = read_file(client, fork, path, head)
     if (not isinstance(blob, str) or not re.fullmatch(r"[a-f0-9]{40}", blob)
+            or record.get("working_fork", fork) != fork
             or not isinstance(record.get("original_repository"), str)
             or candidate["url"] not in check_contribution(record, path, original)):
         raise ValueError("published PR missing from pinned contribution")
@@ -697,6 +698,7 @@ def merge_archive(client, records, coverage, warnings, original, observed_at, li
                   verified_renames=None):
     archived, scope = discover_archive(client, original, verified_renames)
     by_url = {p["url"].casefold(): p for p in records}
+    unmatched = 0
     for item in archived:
         key = item["url"].casefold()
         if key in by_url:
@@ -718,9 +720,12 @@ def merge_archive(client, records, coverage, warnings, original, observed_at, li
                                 expected_author="xLagerFeuer") if live else
                             {"status": "UNVERIFIED", "reason": "LIVE_READBACK_DISABLED",
                              "observed_at": observed_at})
+        # A pinned contribution can also have no Roadmap case. Count only
+        # records actually added by this archive pass.
+        unmatched += 1
         records.append(item)
     scope["candidate_records"] = len(archived)
-    scope["unmatched_records"] = sum(p["case_id"] is None for p in records)
+    scope["unmatched_records"] = unmatched
     coverage["publications_found"] = len(records)
     coverage["provider_unverified"] = sum(p["provider"]["status"] == "UNVERIFIED" for p in records)
     coverage["archive"] = scope

@@ -96,6 +96,35 @@ class HistoryIntegrity(unittest.TestCase):
         self.assertEqual(pr["provider"]["status"], "OPEN")
         self.assertIn(RECORD, client.seen)
 
+    def test_archive_counts_only_its_own_unmatched_publications(self):
+        for url, expected in ((STAR_PR, 1), (OLD + "/pull/17", 0)):
+            with self.subTest(archived=url):
+                client = archive_fixture(contribution())
+                casebook = ARCHIVE_ROOT + "/contents/cases/starnet.md?ref=" + HEAD
+                client.routes[casebook] = file_blob(f"- **Original contributor PR:** {url}")
+                source = STAR if url == STAR_PR else ORIGINAL
+                result = self.read(client, include_archive=True, candidate_original=source,
+                                   candidate_title="A new title", candidate_case="other",
+                                   live=False, search=False)
+                scope = result["coverage"]["archive"]
+                self.assertEqual(scope["status"], "CHECKED_BOUNDED")
+                self.assertEqual(scope["candidate_records"], 1)
+                self.assertEqual(scope["unmatched_records"], expected)
+                self.assertEqual(len(result["publications"]), 1 + scope["unmatched_records"])
+                self.assertFalse(result["preflight"]["permits_automatic_publication"])
+
+    def test_pinned_contribution_requires_integer_version_and_matching_fork(self):
+        for fields in ({"schema_version": True}, {"schema_version": 1.0},
+                       {"working_fork": "opensiro-contributions/another"}):
+            with self.subTest(fields=fields):
+                client = contribution()
+                record = {"schema_version": 1, "id": "first-result", "original_repository": ORIGINAL,
+                          "work_state": "DELIVERED", "external_prs": [OLD + "/pull/17"]}
+                client.routes[RECORD] = file_blob(json.dumps(dict(record, **fields)))
+                report = self.read(client)
+                self.assertFalse(report["coverage"]["scan_complete"])
+                self.assertEqual(report["publications"], [])
+
     def test_multiple_cases_do_not_multiply_one_contribution(self):
         client = contribution().case("another", {"README.md": "# Another"})
         report = self.read(client)
