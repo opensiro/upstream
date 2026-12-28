@@ -3,6 +3,7 @@ import base64
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -33,6 +34,7 @@ STARS = {"schema_version": 1, "records": [
     {"harness_id": "orchestra", "stars": 100, "fetch_status": "ok"},
     {"harness_id": "reviewer", "stars": 10000, "fetch_status": "ok"}]}
 METRICS = {"schema_version": 1, "corpus": {"included_assessments": 2, "catalog_entries": 2}}
+SIGNATURES = "catalog_position|harness_id|signature\n1|orchestra|Compose.\n2|reviewer|Review.\n"
 
 
 class FakeGitHub:
@@ -76,13 +78,56 @@ class SelectionTests(unittest.TestCase):
         (d / "data" / "catalog.psv").write_text(CATALOG)
         (d / "data" / "github-stars.json").write_text(json.dumps(STARS))
         (d / "data" / "metrics.json").write_text(json.dumps(METRICS))
+        (d / "data" / "signatures.psv").write_text(SIGNATURES)
         self.path = d
 
     def tearDown(self):
         self.temp.cleanup()
 
+    def git(self, *args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+             "-c", "commit.gpgsign=false", *args], cwd=self.path, text=True).strip()
+
+    def pin(self):
+        if not (self.path / ".git").exists():
+            self.git("init", "--quiet", "--object-format=sha1")
+        self.git("add", "-A")
+        return self.git("commit-tree", self.git("write-tree"), "-m", "Index fixture")
+
     def load(self):
-        return load_index(FakeGitHub(), self.path, SHA)[1]
+        return load_index(FakeGitHub(), self.path, self.pin())[1]
+
+    def test_local_pin_reads_the_commit_despite_later_edits_and_another_checkout(self):
+        first = self.pin()
+        (self.path / "data/catalog.psv").write_text(CATALOG.replace("a" * 40, "d" * 40))
+        second = self.pin()
+        self.git("update-ref", "HEAD", second)
+        client = FakeGitHub()
+        self.assertEqual(load_index(client, self.path, first)[1][0]["review_ref"], "a" * 40)
+        (self.path / "TLDR.md").write_text("dirty")
+        self.assertEqual(load_index(client, self.path, second)[1][0]["review_ref"], "d" * 40)
+        self.assertEqual((self.path / "TLDR.md").read_text(), "dirty")
+        self.assertEqual(self.git("rev-parse", "HEAD"), second)
+        self.assertEqual(client.reads, [])
+
+    def test_missing_local_commit_tree_or_export_cannot_trigger_live_screening(self):
+        client = FakeGitHub()
+        with self.assertRaisesRegex(ValueError, "Git"):
+            rank(client, index_dir=self.path, index_sha=SHA)
+        commit = self.pin()
+        for ref in (SHA, self.git("rev-parse", commit + "^{tree}")):
+            with self.subTest(ref=ref), self.assertRaisesRegex(ValueError, "Index commit"):
+                rank(client, index_dir=self.path, index_sha=ref)
+        self.assertEqual(client.reads, [])
+
+    def test_missing_blob_at_pin_is_not_filled_from_checkout(self):
+        path = self.path / "data/metrics.json"
+        path.unlink()
+        commit = self.pin()
+        path.write_text(json.dumps(METRICS))
+        with self.assertRaisesRegex(ValueError, "metrics.json"):
+            load_index(FakeGitHub(), self.path, commit)
 
     def test_unknown_functions_are_not_roadmap_targets(self):
         self.assertEqual(hypotheses(["A", "A", "A", "?", "?", "?"]), {})
@@ -124,7 +169,7 @@ class SelectionTests(unittest.TestCase):
             client = FakeGitHub()
             (self.path / "RANKINGS.md").write_text(RANKINGS.replace(first, change))
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "included_assessments"):
-                rank(client, index_dir=self.path, index_sha=SHA)
+                rank(client, index_dir=self.path, index_sha=self.pin())
             self.assertEqual(client.reads, [])
 
     def test_misdirected_assessment_path_cannot_substitute_another_record(self):
@@ -175,12 +220,33 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(metrics=value), self.assertRaisesRegex(ValueError, "metrics"):
                 self.load()
 
+    def test_equal_substitution_in_both_generated_views_fails_before_live_calls(self):
+        client = FakeGitHub()
+        (self.path / "data/catalog.psv").write_text(
+            CATALOG + "3|other|Other|https://github.com/sample/other|2026-10-01T00:00:00Z|"
+            "index-addition|" + "d" * 40 + "|2026-11-18\n")
+        (self.path / "data/metrics.json").write_text(json.dumps(
+            {"schema_version": 1, "corpus": {"catalog_entries": 3, "included_assessments": 2}}))
+        for path, text in (("TLDR.md", TLDR), ("RANKINGS.md", RANKINGS)):
+            (self.path / path).write_text(text.replace("or/orchestra", "ot/other")
+                                          .replace("orchestra", "other").replace("Orchestra", "Other"))
+        with self.assertRaisesRegex(ValueError, "signatures"):
+            rank(client, index_dir=self.path, index_sha=self.pin())
+        self.assertEqual(client.reads, [])
+
+    def test_missing_repeated_or_unexpected_signature_membership_is_rejected(self):
+        for value in ("", SIGNATURES + "3|orchestra|Again.\n", SIGNATURES.replace("orchestra", "other"),
+                      SIGNATURES.replace("2|reviewer|Review.", "")):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "signatures"):
+                (self.path / "data/signatures.psv").write_text(value)
+                self.load()
+
     def test_live_and_local_readers_use_the_same_pinned_index_snapshot(self):
         client = FakeGitHub()
         base = "/repos/opensiro/vsm-harness-index/"
         client.routes[base + "commits/main"] = {"sha": SHA}
         for name in ("RANKINGS.md", "TLDR.md", "data/catalog.psv", "data/github-stars.json",
-                     "data/metrics.json"):
+                     "data/metrics.json", "data/signatures.psv"):
             data = (self.path / name).read_bytes()
             client.routes[base + "contents/" + name + "?ref=" + SHA] = {
                 "type": "file", "encoding": "base64", "content": base64.b64encode(data).decode()}
@@ -281,7 +347,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_offline_rank_and_markdown_are_explicitly_unverified(self):
         report = rank(FakeGitHub(), no_live=True, index_dir=self.path,
-                      index_sha=SHA, observed_at=WHEN)
+                      index_sha=self.pin(), observed_at=WHEN)
         self.assertEqual(report["accepted_included_rows"], 2)
         self.assertTrue(all(x["disposition"] == "INDEX_ONLY_NOT_SOURCE_VERIFIED"
                             for x in report["candidates"]))
@@ -290,7 +356,7 @@ class SelectionTests(unittest.TestCase):
     def test_live_network_failure_not_a_candidate(self):
         client = FakeGitHub()
         report = rank(client, no_live=False, focus="s3", probe=1, limit=1,
-                      index_dir=self.path, index_sha=SHA, observed_at=WHEN)
+                      index_dir=self.path, index_sha=self.pin(), observed_at=WHEN)
         self.assertFalse(report["scan_complete"])
         self.assertTrue(report["unknowns"])
         self.assertEqual(report["candidates"], [])

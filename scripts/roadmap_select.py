@@ -17,6 +17,7 @@ import json
 import os
 import re
 from pathlib import Path
+import subprocess
 from urllib.parse import quote
 
 from aggregate import APIError, GitHub, api
@@ -40,9 +41,20 @@ TOPICS = {
 }
 
 
+def local_index_object(root, kind, ref):
+    """Read only objects available in the chosen checkout, without replacing refs or fetching."""
+    try:
+        return subprocess.check_output(
+            ["git", "--no-replace-objects", "cat-file", kind, ref], cwd=root,
+            stderr=subprocess.PIPE, env={**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""},
+        ).decode("utf-8")
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ValueError(f"unavailable local Index commit or file: {ref}") from exc
+
+
 def index_text(client, index_sha, path, local_dir=None):
-    if local_dir:
-        return (Path(local_dir) / path).read_text(encoding="utf-8")
+    if local_dir is not None:
+        return local_index_object(local_dir, "blob", f"{index_sha}:{path}")
     data = client.get(api(INDEX, "contents/" + path) + "?ref=" + index_sha)
     error = "Index file unavailable or incomplete: " + path
     if not isinstance(data, dict) or data.get("type") != "file" or data.get("truncated"):
@@ -97,14 +109,31 @@ def check_index_summary(text, rows):
         raise ValueError("Index TLDR missing included row: " + next(iter(remaining)))
 
 
+def check_index_membership(text, ranked_ids):
+    """Two derived views can agree on the wrong set. Compare the included IDs as well."""
+    remaining = set(ranked_ids)
+    for row in csv.DictReader(io.StringIO(text), delimiter="|"):
+        ident = row.get("harness_id")
+        if ident not in remaining:
+            raise ValueError(f"Index signatures.psv has an unexpected or repeated ID: {ident}")
+        remaining.remove(ident)
+    if remaining:
+        raise ValueError("Index signatures.psv missing ranked ID: " + min(remaining))
+
+
 def load_index(client, local_dir=None, index_sha=None):
     if not index_sha:
-        if local_dir:
+        if local_dir is not None:
             raise ValueError("local --index-dir requires --index-sha (an exact pinned commit)")
         latest = client.get(api(INDEX, "commits/main"))
         index_sha = latest.get("sha")
     if not isinstance(index_sha, str) or not SHA.fullmatch(index_sha):
         raise ValueError("invalid accepted Index commit pin")
+    if local_dir is not None:
+        if not local_dir or not (Path(local_dir) / ".git").exists():
+            raise ValueError("--index-dir requires the root of a local Index Git checkout")
+        if local_index_object(local_dir, "-t", index_sha).strip() != "commit":
+            raise ValueError("expected an Index commit, not a tree, tag or blob")
     catalog = {}
     for item in csv.DictReader(io.StringIO(index_text(client, index_sha, "data/catalog.psv", local_dir)),
                                delimiter="|"):
@@ -147,6 +176,7 @@ def load_index(client, local_dir=None, index_sha=None):
     metrics = json.loads(index_text(client, index_sha, "data/metrics.json", local_dir))
     check_index_counts(metrics, len(catalog), len(rows))
     check_index_summary(index_text(client, index_sha, "TLDR.md", local_dir), rows)
+    check_index_membership(index_text(client, index_sha, "data/signatures.psv", local_dir), keys)
     # Historical popularity is a sampling aid only; do not treat it as
     # current GitHub traffic, usefulness or an Index quality rating.
     stars_file = json.loads(index_text(client, index_sha, "data/github-stars.json", local_dir))
@@ -413,7 +443,7 @@ def main(argv=None):
     parser.add_argument("--probe", type=int, default=20)
     parser.add_argument("--no-live", action="store_true",
                         help="only Index context; results are not source-verified recommendations")
-    parser.add_argument("--index-dir", help="offline pinned Index checkout for local screening")
+    parser.add_argument("--index-dir", help="local Index Git checkout containing the pinned commit and files")
     parser.add_argument("--index-sha", help="pinned Index SHA (required with --index-dir)")
     parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
     o = parser.parse_args(argv)
