@@ -112,6 +112,10 @@ GH_TOKEN=... python3 scripts/roadmap_select.py --focus s3 --format json
 
 # Index-only discovery (explicitly NOT source-verified)
 python3 scripts/roadmap_select.py --no-live --limit 10
+
+# Replay a locally available Index commit without network access or changing branches
+python3 scripts/roadmap_select.py --no-live --index-dir ../vsm-harness-index \
+  --index-sha "$(git -C ../vsm-harness-index rev-parse HEAD)"
 ```
 
 The selection script reads only accepted Index rows and samples verified live originals for license, recent open issue titles, original activity, matching fork owner control, and existing Roadmap cases. Its bounded live evidence is an **input for investigation**, not an established useful `C` constructor or permission. Missing CLA/DCO proof, private/unknown licenses and source code/PR overlaps remain explicit follow-up gates. See [protocol](PROTOCOL.md#index-first-upstream-roadmap-selection-unspecified-source-read-only-lead-screen).

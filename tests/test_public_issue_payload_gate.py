@@ -78,6 +78,17 @@ class PublicIssuePayloadTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identity"):
             render_fork(self.case, "opensiro-contributions/different", REF)
 
+    def test_original_head_and_historical_pins_must_be_whole_ids(self):
+        head = "e" * 64
+        body = "# Example\n" + head + "\n" + "d" * 64 + "\n" + "b" * 64 + "\n" + "c" * 64 + "\n"
+        errors = check_payload("original", self.case, "example/harness", REF, "Proposal", body, head)
+        self.assertNotIn("observed current original HEAD is not in published body", errors)
+        self.assertIn("external missing historical pin: Accepted review ref", errors)
+        self.assertIn("external missing historical pin: Accepted assessment blob SHA", errors)
+        self.assertIn("external missing or conflicting historical pin: Accepted Index commit", errors)
+        errors = check_payload("original", self.case, "example/harness", REF, "Proposal", body, head[:40])
+        self.assertIn("observed current original HEAD is not in published body", errors)
+
     def test_external_original_is_bound_to_existing_case_identity(self):
         receipt = ("- Original repository: VoltAgent/voltagent\n"
                    "- Target transition: S3=— -> S3=C\n")

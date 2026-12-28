@@ -18,6 +18,7 @@ from urllib.error import HTTPError, URLError
 
 from aggregate import APIError, GitHub, api, REPOSITORY
 from gh_readonly_transport import GhReadOnlyTransport, DISCUSSION_QUERY, DISCUSSION_SEARCH_QUERY
+from source_revision import is_source_revision
 from roadmap_view import roadmap_view, read_text
 from publication_archive import discover_archive
 from roadmap_proposal_gate import (ACTIONS, BLOCKED, VERIFIED, GATE_ERRORS,
@@ -779,7 +780,7 @@ def candidate_snapshot(client, report, body_bytes):
         raise ValueError("original default branch unknown")
     ref = client.get(api(original, "git/ref/heads/" + quote(default, safe="/")))
     head = (ref.get("object") or {}).get("sha")
-    if not isinstance(head, str) or not re.fullmatch(r"[0-9a-f]{40}", head):
+    if not is_source_revision(head):
         raise ValueError("original HEAD unverified")
     # Strip per-observation timestamps only. Content and provider update timestamps
     # remain in the fingerprint, as do scope, comments and search result identities.

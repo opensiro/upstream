@@ -7,6 +7,8 @@ import re
 import sys
 from pathlib import Path
 
+from source_revision import SOURCE_REVISION
+
 SECTIONS = (
     "Identity and pins",
     "Rights and authority",
@@ -141,9 +143,9 @@ def validate(contents: str, *, experimental_target: str | None = None) -> list[s
 
     for field,pattern in (
         ("Original repository",REPO),
-        ("Original HEAD",HEX40),
+        ("Original HEAD",SOURCE_REVISION),
         ("Accepted assessment blob SHA",HEX40),
-        ("Accepted review ref",HEX40),
+        ("Accepted review ref",SOURCE_REVISION),
         ("Observed at",DATE),
         ("Accepted reviewed at",DATE),
     ):

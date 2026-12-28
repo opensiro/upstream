@@ -54,6 +54,13 @@ class UpgradePrLinkTests(unittest.TestCase):
     def test_new_pr_requires_all_same_fork_links_and_assessment_provenance(self):
         self.assertEqual(validate_pr_links(example_body(), stage="new"), [])
 
+    def test_assessed_source_revision_accepts_only_complete_ids(self):
+        for n in (39, 40, 41, 63, 64, 65):
+            body = example_body().replace(REVIEW_REF, "a" * n)
+            errors = validate_pr_links(body, stage="new")
+            with self.subTest(n=n):
+                self.assertEqual(any("Assessed source revision" in e for e in errors), n not in (40, 64))
+
     def test_origin_type_requires_canonical_value_and_source_explanation(self):
         invalid = example_body().replace(
             "**Improvement origin:** GENERAL_UPSTREAM — original source request.",

@@ -40,6 +40,18 @@ def render(**changes):
 
 
 class UpgradeHandoffTests(unittest.TestCase):
+    def test_original_and_assessed_revisions_are_distinct_from_fork_pins(self):
+        source, reviewed = "a" * 64, "d" * 64
+        pin = dict(CONTRIBUTION["assessment_pin"], assessed_source_revision=reviewed)
+        record = dict(CONTRIBUTION, source_revision=source, assessment_pin=pin)
+        body = render(contribution=record)
+        self.assertIn(source, body)
+        self.assertIn(reviewed, body)
+        with self.assertRaisesRegex(ValueError, "40-character"):
+            render(contribution=record, meta_sha="b" * 64)
+        with self.assertRaisesRegex(ValueError, "assessed source revision"):
+            render(contribution=dict(record, assessment_pin=dict(pin, assessed_source_revision="a" * 48)))
+
     def test_all_five_links_and_source_context_survive_resumption(self):
         body = render()
         for fragment in (

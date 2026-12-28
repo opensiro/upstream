@@ -6,6 +6,8 @@
 
 ## Unreleased
 
+- **Original source revisions (PATCH):** Roadmap selection, freshness checks and Upgrade provenance now accept full 40- or 64-digit hexadecimal source revisions from the Index. Source evidence must match the complete ID. The pin requirements for Index commits, assessment blobs and OpenSiro fork metadata remain unchanged. Before sampling, the selector checks the pinned corpus counts, summary and included signature IDs. Local selection reads the requested Git commit directly, so a different checkout or uncommitted edits cannot change the sample.
+
 - Restore dashboard and issue-watch discovery for verified plan-only forks and repositories renamed on GitHub. The reader checks the pinned metadata directory before accepting a missing contribution list, skips only a regular `.gitkeep` placeholder and verifies renames against both the parent ID and current name.
 
 - **On-demand proposal status navigation:** Add `upstream proposals status` as a read-only route through the existing publication-history projection and original feedback, with explicit Index/Upstream next-action routing and no new schedule or state.

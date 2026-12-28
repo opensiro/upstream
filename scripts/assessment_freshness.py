@@ -6,6 +6,7 @@ import io
 import re
 
 from aggregate import api
+from source_revision import is_source_revision, mentions_revision
 from validate_capability_roadmap import value, parse_vector, FUNCTIONS
 
 INDEX = "opensiro/vsm-harness-index"
@@ -77,7 +78,7 @@ def verify_assessment_freshness(client, receipt, original, source_head, *, today
     a = frontmatter(current)
     review_ref = a.get("review_ref", "")
     if (a.get("status") != "included" or a.get("repository", "").casefold() != ("https://github.com/" + original).casefold()
-            or not SHA.fullmatch(review_ref) or review_ref != value(receipt, "Accepted review ref")
+            or not is_source_revision(review_ref) or review_ref != value(receipt, "Accepted review ref")
             or a.get("reviewed_at") != value(receipt, "Accepted reviewed at")):
         fail("canonical included assessment identity/ref/date mismatch")
     catalog, _ = file_at(client, "data/catalog.psv", head)
@@ -100,7 +101,7 @@ def verify_assessment_freshness(client, receipt, original, source_head, *, today
             round_ref = a.get("last_checked_ref", "")
             matches = [r for r in csv.DictReader(io.StringIO(history), delimiter="|")
                        if r.get("harness_id") == a.get("harness_id") and r.get("round_id") == round_id]
-            if (not re.fullmatch(r"R[1-9][0-9]*", round_id) or not SHA.fullmatch(round_ref)
+            if (not re.fullmatch(r"R[1-9][0-9]*", round_id) or not is_source_revision(round_ref)
                     or len(matches) != 1):
                 fail("later round freshness lacks a unique ledger witness")
             event = matches[0]
@@ -115,11 +116,11 @@ def verify_assessment_freshness(client, receipt, original, source_head, *, today
     age = (today - latest).days
     if age < 0 or age > 30:
         fail("latest verified Index review age is " + str(age) + " days (allowed 0..30)")
-    if not SHA.fullmatch(source_head or "") or receipt_field(receipt, "Assessment freshness source HEAD") != source_head:
+    if not is_source_revision(source_head) or receipt_field(receipt, "Assessment freshness source HEAD") != source_head:
         fail("source relevance check is missing or pinned to a different HEAD")
     evidence = receipt_field(receipt, "Assessment source evidence")
     if (receipt_field(receipt, "Assessment source relevance") != "NO_MATERIAL_DRIFT"
-            or source_head not in evidence or checked_ref not in evidence
+            or not mentions_revision(evidence, source_head) or not mentions_revision(evidence, checked_ref)
             or ("https://github.com/" + original + "/").casefold() not in evidence.casefold()):
         fail("source relevance unresolved or missing exact review/HEAD evidence")
     # Do not fingerprint unrelated Index main movement or wall-clock age;

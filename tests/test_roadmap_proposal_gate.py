@@ -62,16 +62,16 @@ class Provider:
             "type": "file", "encoding": "base64",
             "content": base64.b64encode(text.encode("utf-8")).decode("ascii"), "sha": sha}
 
-    def index_assessment(self, reviewed=TODAY, extra="", status="included"):
+    def index_assessment(self, reviewed=TODAY, extra="", status="included", review_ref=REVIEW_REF):
         self.routes["/repos/" + INDEX + "/git/ref/heads/main"] = {"object": {"sha": CURRENT_INDEX}}
         raw = ("---\nharness_id: example\nrepository: https://github.com/" + ORIGINAL
-               + "\nreview_ref: " + REVIEW_REF + "\nreviewed_at: " + reviewed.isoformat()
+               + "\nreview_ref: " + review_ref + "\nreviewed_at: " + reviewed.isoformat()
                + "\nstatus: " + status + "\nprofile_version: 0.2.4\nassessment_procedure_version: 0.3.8"
                + "\nautonomy_s1: A\nautonomy_s2: A\nautonomy_s3: A(P)\nautonomy_s3_star: A"
                + "\nautonomy_s4: —\nautonomy_s5: P\n" + extra + "---\n# Example\n")
         for ref in (INDEX_REF, CURRENT_INDEX):
             self.index_file(ASSESSMENT_PATH, raw, ref)
-        self.index_file("data/catalog.psv", "harness_id|repository|review_ref\nexample|https://github.com/" + ORIGINAL + "|" + REVIEW_REF + "\n")
+        self.index_file("data/catalog.psv", "harness_id|repository|review_ref\nexample|https://github.com/" + ORIGINAL + "|" + review_ref + "\n")
 
     def get(self, url):
         self.calls.append(url)
@@ -176,9 +176,13 @@ class PersistenceTests(unittest.TestCase):
         self.assertIn("assessment changed", self.report["roadmap_gate"]["reason"])
 
     def test_later_round_requires_successful_matching_ledger_event(self):
+        for size in (40, 64):
+            with self.subTest(size=size):
+                self.check_later_round("9" * size)
+
+    def check_later_round(self, round_ref):
         reviewed = TODAY - timedelta(days=66)
         checked = TODAY - timedelta(days=10)
-        round_ref = "9" * 40
         self.client.index_assessment(reviewed, extra=(
             "last_checked_at: " + checked.isoformat() + "\nlast_checked_ref: " + round_ref
             + "\nlast_reassessment_round: R2\n"))
@@ -193,6 +197,30 @@ class PersistenceTests(unittest.TestCase):
         self.client.index_file("data/reassessment-history.psv", header + row.replace("no-material-change", "blocked") + "\n")
         with self.assertRaisesRegex(ValueError, "ledger mismatch"):
             verify_assessment_freshness(self.client, receipt, ORIGINAL, HEAD, today=TODAY)
+
+    def test_full_original_revisions_survive_the_persisted_gate(self):
+        head, review = HEAD + "1" * 24, REVIEW_REF + "2" * 24
+        self.client.routes["/repos/" + ORIGINAL + "/git/ref/heads/main"]["object"]["sha"] = head
+        self.client.index_assessment(review_ref=review)
+        history = review_evidence_sha256(self.report, head, DEST)
+        receipt = self.receipt(history=history).replace(HEAD, head).replace(REVIEW_REF, review)
+        (self.case / "roadmap.md").write_text(receipt, encoding="utf-8")
+        self.client.store(PREFIX + "roadmap.md", receipt)
+        proof = self.verify(source_head=head, history_sha=history)
+        self.assertEqual(proof["status"], VERIFIED)
+        self.assertEqual(proof["source_head"], head)
+        self.assertEqual(candidate_snapshot(self.client, self.report, BODY)["original_head"], head)
+        with self.assertRaises(ValueError):
+            self.verify(source_head=head[:40], history_sha=history)
+        with self.assertRaises(ValueError):
+            self.verify(source_head=head, history_sha=history, case_ref=REF + "0" * 24)
+
+    def test_review_evidence_does_not_match_a_longer_revision_by_prefix(self):
+        for ref in (HEAD, REVIEW_REF):
+            start, evidence = self.receipt().split("- Assessment source evidence: ")
+            receipt = start + "- Assessment source evidence: " + evidence.replace(ref, ref + "0" * 24)
+            with self.subTest(ref=ref), self.assertRaisesRegex(ValueError, "source relevance"):
+                verify_assessment_freshness(self.client, receipt, ORIGINAL, HEAD, today=TODAY)
 
     def test_current_committed_case_and_exact_payload_pass(self):
         proof = self.verify()

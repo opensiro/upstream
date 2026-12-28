@@ -29,6 +29,14 @@ def valid_form(name="Feature / change request"):
 
 
 class PublicationDestinationTests(unittest.TestCase):
+    def test_long_original_head_still_requires_exact_equality(self):
+        head = "b" * 40 + "a" * 24
+        self.assertEqual(expected_source_head_errors(head, head), [])
+        self.assertEqual(expected_source_head_errors(head, head[:40]), ["ORIGINAL_SOURCE_HEAD_DRIFTED"])
+        self.assertEqual(expected_source_head_errors(head, head[:-1]), ["ORIGINAL_SOURCE_HEAD_NOT_VERIFIED"])
+        with patch.object(destination, "gh_api", return_value={"commit": {"sha": head}}):
+            self.assertEqual(destination.pinned_head(CLINE, "main"), head)
+
     def test_feature_change_request_alias_requires_schema_and_native_fields(self):
         entries = [{"name": "feature_request.yml", "type": "file"},
                    {"name": "other.yml", "type": "file"}]
