@@ -78,6 +78,36 @@ class FakeWithGraphQL(PublicationFake):
 
 
 class PublicationHistoryTests(unittest.TestCase):
+    def test_missing_pr_reviews_block_history_even_with_zero_conversation(self):
+        event = publication_event()
+        del event["original_issue_url"]
+        event.update(kind="EXTERNAL_ORIGINAL_PR_PUBLISHED",
+                     original_pr_url=f"https://github.com/{ORIGINAL}/pull/7")
+        client = PublicationFake().event(event)
+        pull = f"/repos/{ORIGINAL}/pulls/7"
+        client.routes[pull] = dict(provider_fixture(), number=7,
+                                   html_url=event["original_pr_url"],
+                                   review_comments=0, head={"sha": "2" * 40})
+        client.routes[f"/repos/{ORIGINAL}/issues/7/comments?per_page=100&page=1"] = []
+        client.routes[pull + "/comments?per_page=100&page=1"] = []
+        reviews = pull + "/reviews?per_page=100&page=1"
+        client.routes[reviews] = APIError(403, "reviews unavailable")
+
+        def read():
+            return publication_history(client, requested=[FORK], observed_at=NOW,
+                                       candidate_original=ORIGINAL, candidate_case=CASE,
+                                       candidate_title=TITLE, search=False)
+
+        blocked = read()
+        self.assertFalse(blocked["coverage"]["scan_complete"])
+        self.assertEqual(blocked["coverage"]["provider_unverified"], 1)
+        self.assertEqual(blocked["preflight"]["status"], "HISTORY_UNVERIFIED")
+        client.routes[reviews] = []
+        checked = read()
+        self.assertTrue(checked["coverage"]["scan_complete"])
+        self.assertEqual(checked["publications"][0]["provider"]["status"], "OPEN")
+        self.assertFalse(checked["preflight"]["permits_automatic_publication"])
+
     def test_same_case_publication_blocks_renamed_second_issue(self):
         client = PublicationFake().event(publication_event()).verified_issue()
         report = publication_history(client, requested=[FORK], observed_at=NOW,

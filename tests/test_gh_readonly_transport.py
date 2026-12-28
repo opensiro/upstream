@@ -41,11 +41,15 @@ class GhReadOnlyTransportTests(unittest.TestCase):
         for path in ("/repos/opensiro/upstream", "/repos/opensiro/upstream/contents/docs",
                      "/repos/opensiro/upstream/git/ref/heads/main",
                      "/repos/opensiro/upstream/issues/109/comments?per_page=100&page=1",
-                     "/repos/opensiro/upstream/pulls/127", "/orgs/opensiro/repos"):
+                     "/repos/opensiro/upstream/pulls/127", "/orgs/opensiro/repos",
+                     "/repos/opensiro/upstream/pulls/127/reviews?per_page=100&page=1",
+                     "/repos/opensiro/upstream/pulls/127/comments?per_page=100&page=1"):
             self.transport.get(path)
         run.reset_mock()
         for path in ("graphql", "/graphql", "/user", "//evil.example/repos/a/b",
                      "https://evil.example/repos/a/b", "/repos/a/b/actions/secrets",
+                     "/repos/a/b/pulls/7/reviews/1", "/repos/a/b/pulls/7/merge",
+                     "/repos/a/b/pulls/0/comments", "/repos/a/b/issues/7/reviews",
                      "/repos/a/b/../c", "/repos/a/b/contents/%2e%2e",
                      "/repos/a/b/contents/%5c", "/repos/a/b/contents/%0a",
                      "/repos/a/b/contents/{branch}", "/repos/a/b?x={owner}",

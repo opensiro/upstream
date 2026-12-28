@@ -251,6 +251,22 @@ class GhPublicationGitHub(ReadOnlyGitHub):
         return self.transport.query(query, variables)
 
 
+def _feedback_item(item):
+    if not isinstance(item, dict):
+        raise ValueError("invalid feedback object")
+    user = item.get("user")
+    if not isinstance(user, dict) or not isinstance(user.get("login"), str) or not user["login"]:
+        raise ValueError("missing feedback author")
+    body = item.get("body")
+    if body is not None and not isinstance(body, str):
+        raise ValueError("invalid feedback body")
+    return {"url": item.get("html_url"), "author": user["login"],
+            "association": item.get("author_association"),
+            "is_bot": user.get("type") == "Bot" or user["login"].lower().endswith("[bot]"),
+            "body_excerpt": (body or "")[:350], "body_sha256": sha256(body or ""),
+            "updated_at": item.get("updated_at"), "created_at": item.get("created_at")}
+
+
 def feedback_observation(client, repo, number, expected_count):
     """Bounded original Issue comments; do not score bot replies as acceptance."""
     if expected_count == 0:
@@ -265,17 +281,7 @@ def feedback_observation(client, repo, number, expected_count):
             if not isinstance(data, list):
                 raise ValueError("invalid comments response")
             for item in data:
-                author = (item.get("user") or {}).get("login")
-                if not isinstance(author, str):
-                    raise ValueError("missing comment author")
-                seen.append({"url": item.get("html_url"), "author": author,
-                             "association": item.get("author_association"),
-                             "is_bot": (item.get("user") or {}).get("type") == "Bot" or
-                                       author.lower().endswith("[bot]"),
-                             "body_excerpt": str(item.get("body") or "")[:350],
-                             "body_sha256": sha256(str(item.get("body") or "")),
-                             "updated_at": item.get("updated_at"),
-                             "created_at": item.get("created_at")})
+                seen.append(_feedback_item(item))
             if len(seen) >= expected_count and len(data) < 100:
                 break
         if len(seen) == expected_count:
@@ -283,6 +289,102 @@ def feedback_observation(client, repo, number, expected_count):
         return {"status": "UNVERIFIED", "reason": "COMMENTS_TRUNCATED_OR_CHANGED", "items": seen}
     except (APIError, ValueError, TypeError):
         return {"status": "UNVERIFIED", "reason": "COMMENTS_PROVIDER_UNAVAILABLE", "items": seen}
+
+
+def _review_commit(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?", value):
+        raise ValueError("unverified review commit")
+    return value
+
+
+def _check_api_date(value):
+    if not isinstance(value, str) or not value.endswith("Z"):
+        raise ValueError("missing feedback date")
+    datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+
+
+def _pr_item(kind, item, parent, link, fragment):
+    """Match the channel, its parent API resource and the public permalink."""
+    conversation = kind == "conversation"
+    field = "issue_url" if conversation else "pull_request_url"
+    ident = item.get("id") if isinstance(item, dict) else None
+    if (type(ident) is not int or ident < 1
+            or str(item.get(field)).casefold() != ("https://api.github.com" + parent).casefold()
+            or str(item.get("html_url")).casefold() != f"{link}#{fragment}{ident}".casefold()):
+        raise ValueError("feedback identity mismatch")
+    row = _feedback_item(item)
+    if not isinstance(item["user"].get("type"), str) or not item["user"]["type"]:
+        raise ValueError("missing feedback account type")
+    row.update(kind=kind, id=ident)
+    if kind == "review":
+        if item.get("state") not in {"APPROVED", "COMMENTED", "CHANGES_REQUESTED", "DISMISSED"}:
+            raise ValueError("unverified or pending review")
+        row.update(state=item["state"], created_at=item.get("submitted_at"))
+    else:
+        _check_api_date(row["updated_at"])
+    _check_api_date(row["created_at"])
+    if not conversation:
+        row["commit_id"] = _review_commit(item.get("commit_id"))
+    if kind == "inline":
+        row["original_commit_id"] = _review_commit(item.get("original_commit_id"))
+        for key in ("pull_request_review_id", "in_reply_to_id"):
+            value = item.get(key)
+            if value is not None and (type(value) is not int or value < 1):
+                raise ValueError("invalid review reference")
+            row[key] = value
+    return row
+
+
+def pull_request_feedback(client, publication, pr):
+    """Bound each channel, including reviews which have no count on the PR."""
+    repo, number = publication["repository"], publication["number"]
+    pull, issue = api(repo, f"pulls/{number}"), api(repo, f"issues/{number}")
+    channels = (
+        ("conversation", issue, "comments", "issuecomment-", "comments"),
+        ("review", pull, "reviews", "pullrequestreview-", None),
+        ("inline", pull, "comments", "discussion_r", "review_comments"),
+    )
+    link = publication["url"]
+    try:
+        head = _review_commit((pr.get("head") or {}).get("sha"))
+        _check_api_date(pr.get("updated_at"))
+        if (type(pr.get("number")) is not int or pr["number"] != number
+                or str(pr.get("html_url")).casefold() != link.casefold()):
+            raise ValueError("PR identity is unverified")
+        items = []
+        for kind, parent, resource, fragment, counter in channels:
+            expected = pr.get(counter) if counter else None
+            if counter and (type(expected) is not int or not 0 <= expected <= MAX_COMMENTS):
+                raise ValueError("invalid feedback count")
+            ids = set()
+            # A full final page needs a subsequent empty page to prove exhaustion.
+            for page in range(1, MAX_COMMENTS // 100 + 2):
+                data = client.get(f"{parent}/{resource}?per_page=100&page={page}")
+                if not isinstance(data, list) or len(data) > 100 or len(ids) + len(data) > MAX_COMMENTS:
+                    raise ValueError("unbounded feedback page")
+                for item in data:
+                    row = _pr_item(kind, item, parent, link, fragment)
+                    if row["id"] in ids:
+                        raise ValueError("repeated feedback ID")
+                    ids.add(row["id"])
+                    items.append(row)
+                if len(data) < 100:
+                    break
+            if counter and len(ids) != expected:
+                raise ValueError("PR feedback count mismatch")
+        # GitHub exposes these resources separately. Discard a mixed read.
+        after = client.get(pull)
+        fields = ("id", "number", "html_url", "title", "body", "state", "merged_at",
+                  "updated_at", "comments", "review_comments")
+        if (not isinstance(after, dict) or (after.get("head") or {}).get("sha") != head
+                or (after.get("user") or {}).get("login") != pr["user"]["login"]
+                or any(type(pr.get(k)) is not type(after.get(k)) or pr.get(k) != after.get(k)
+                       for k in fields)):
+            raise ValueError("PR changed while reading feedback")
+        items.sort(key=lambda i: (i["created_at"], i["kind"], i["id"]))
+        return {"status": "COMPLETE", "head_sha": head, "items": items}
+    except (APIError, ValueError, TypeError, AttributeError):
+        return {"status": "UNVERIFIED", "reason": "PR_FEEDBACK_UNVERIFIED", "items": []}
 
 
 def readme_published_urls(text, original, fork):
@@ -365,14 +467,18 @@ def provider_observation(client, publication, observed_at, expected_author=None,
         if not isinstance(author, str):
             raise ValueError("provider author missing")
         title_hash, body_hash = sha256(d["title"]), sha256(d["body"] or "")
-        feedback = feedback_observation(client, publication["repository"],
-                                        publication["number"], d.get("comments"))
+        if kind.endswith("pr"):
+            feedback = pull_request_feedback(client, publication, d)
+        else:
+            feedback = feedback_observation(client, publication["repository"],
+                                            publication["number"], d.get("comments"))
         result.update(status=status, author=author, title=d["title"],
                       created_at=d.get("created_at"), updated_at=d.get("updated_at"),
                       title_sha256=title_hash, body_sha256=body_hash,
                       comment_count=d.get("comments"), feedback=feedback, reason=None)
         if feedback["status"] != "COMPLETE":
-            result.update(status="UNVERIFIED", reason="COMMENTS_UNVERIFIED")
+            result.update(status="UNVERIFIED", reason=("PR_FEEDBACK_UNVERIFIED"
+                          if kind.endswith("pr") else "COMMENTS_UNVERIFIED"))
         if expected_author and author.lower() != expected_author.lower():
             result.update(status="UNVERIFIED", reason="AUTHOR_MISMATCH")
         if expected_title_hash and title_hash != expected_title_hash:

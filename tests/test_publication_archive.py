@@ -79,7 +79,11 @@ class PublicationArchiveTests(unittest.TestCase):
     def test_legacy_live_author_and_404_remain_distinct(self):
         client = archive_fixture(PublicationFake())
         client.routes[f"/repos/{STAR}/issues/55"] = provider_fixture(state="closed")
-        client.routes[f"/repos/{STAR}/pulls/56"] = provider_fixture(state="closed")
+        client.routes[f"/repos/{STAR}/pulls/56"] = dict(
+            provider_fixture(state="closed"), number=56, html_url=STAR_PR,
+            head={"sha": HEAD}, review_comments=0)
+        for channel in ("issues/56/comments", "pulls/56/reviews", "pulls/56/comments"):
+            client.routes[f"/repos/{STAR}/{channel}?per_page=100&page=1"] = []
         client.routes[f"/repos/{COGNEE}/issues/435"] = provider_fixture(author="other-author")
         client.routes[f"/repos/{COGNEE}/pulls/434"] = APIError(404, "unavailable")
         report = publication_history(client, requested=[FORK], include_archive=True,

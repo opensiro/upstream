@@ -70,7 +70,7 @@ class GhReadOnlyTransport:
                 or any(ord(c) < 32 or ord(c) == 127 for c in decoded)
                 or any(c in decoded for c in (chr(92), "{", "}"))
                 or any(s in (".", "..") for s in decoded.split("/"))
-                or not re.fullmatch(r"/(?:repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/(?:contents(?:/[^?]*)?|git/ref/heads/[^?]+|issues/[1-9][0-9]*(?:/comments)?|pulls/[1-9][0-9]*))?|orgs/[A-Za-z0-9_.-]+/repos|search/issues)", parsed.path)):
+                or not re.fullmatch(r"/(?:repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/(?:contents(?:/[^?]*)?|git/ref/heads/[^?]+|issues/[1-9][0-9]*(?:/comments)?|pulls/[1-9][0-9]*(?:/(?:reviews|comments))?))?|orgs/[A-Za-z0-9_.-]+/repos|search/issues)", parsed.path)):
             raise APIError(0, "Unsupported GitHub REST read path")
         return self._run(["--method", "GET", "--", path.lstrip("/")])
 
