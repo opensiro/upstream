@@ -12,7 +12,8 @@ import os
 import re
 from urllib.parse import quote
 
-from aggregate import APIError, GitHub, api, check_state, list_repositories, read_file, REPOSITORY
+from aggregate import (APIError, GitHub, REPOSITORY, api, directory_entries,
+                       list_repositories, portfolio_source, read_file)
 
 ORG = "opensiro-contributions"
 CASE_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,127}$")
@@ -97,10 +98,17 @@ def case_from_directory(client, repo, original, case_id, meta_sha,
     names = {}
     for entry in listing:
         name = entry.get("name")
-        if not isinstance(name, str) or entry.get("type") != "file" or "/" in name:
-            raise ValueError("unexpected nested case entry")
+        if not isinstance(name, str) or not name or "/" in name or name in (".", ".."):
+            raise ValueError("invalid case entry")
         if name in names:
             raise ValueError("duplicate case filename")
+        # Supplemental evidence is opaque. Never descend into it or infer a
+        # publication, approval or case identity from an attachment.
+        if entry.get("type") != "file" and not (
+                name == "evidence" and entry.get("type") == "dir"
+                and entry.get("path") == f".opensiro/issues/{case_id}/evidence"
+                and isinstance(entry.get("sha"), str) and SHA.fullmatch(entry["sha"])):
+            raise ValueError("unexpected nested case entry")
         names[name] = entry
     documents = {}
     for filename in ("README.md", "roadmap.md", "issue.md",
@@ -187,8 +195,9 @@ def roadmap_view(client, org=ORG, requested=None, only_active=False,
             meta_sha = (meta.get("object") or {}).get("sha")
             if not isinstance(meta_sha, str) or not SHA.fullmatch(meta_sha):
                 raise ValueError("invalid metadata head SHA")
-            state, _ = read_file(client, repo, ".opensiro/state.json", meta_sha)
-            check_state(state, repo, parent)
+            state, state_sha = read_file(client, repo, ".opensiro/state.json", meta_sha)
+            recorded = portfolio_source(client, state, repo, info["parent"])
+            renamed = recorded.casefold() != parent.casefold()
             if only_active and state["attention"] != "ACTIVE":
                 coverage["filtered_by_attention"] += 1
                 continue
@@ -196,9 +205,25 @@ def roadmap_view(client, org=ORG, requested=None, only_active=False,
                 entries = client.get(api(repo, "contents/.opensiro/issues") + "?ref=" + meta_sha)
             except APIError as exc:
                 if exc.status == 404:
+                    if renamed:
+                        # Only a verified rename without case files can be
+                        # reconciled here. Never silently relocate a case.
+                        root = directory_entries(client, repo, ".opensiro", meta_sha)
+                        anchor = root.get("state.json", {})
+                        if ("issues" in root or anchor.get("type") != "file"
+                                or not isinstance(state_sha, str) or not SHA.fullmatch(state_sha)
+                                or anchor.get("sha") != state_sha
+                                or info["parent"].get("private") is not False):
+                            raise ValueError("renamed fork case inventory unverified")
+                        aliases = report.setdefault("verified_renames", {})
+                        identity = {"repository": parent, "id": info["parent"]["id"]}
+                        if aliases.setdefault(recorded.casefold(), identity) != identity:
+                            raise ValueError("inconsistent repository rename")
                     coverage["no_issues_directory"] += 1
                     continue
                 raise
+            if renamed:
+                raise ValueError("renamed repository has case metadata requiring review")
             if not isinstance(entries, list) or len(entries) >= 1000:
                 raise ValueError("invalid/truncated issues listing")
             dirs = {}

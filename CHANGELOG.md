@@ -20,6 +20,8 @@
 
 - **Read-only GitHub CLI transport (PATCH):** Add explicit `--transport gh` to the publication history and exact payload validators, delegating authentication to the configured GitHub CLI instead of handling credentials in agent command text. Preserve existing HTTP mode and all evidence, access, source, history and exact-consent gates; no automatic fallback or release bump.
 
+- **Publication inventory compatibility (PATCH):** Recognize a pinned supplemental evidence folder, distinguish a contribution-owned PR from a later Roadmap case and verify renamed archive PRs against the public fork parent. Ambiguous source identities still leave coverage incomplete.
+
 ## [0.19.0](changes/v0.19.0.md) — Source-aware Roadmap construction and verified publication
 
 **MINOR, 2026-12-03; owner-approved consolidation for integration.** Covers all merged protocol changes from the last verified published v0.18.2 tag through main commit [492447b](https://github.com/opensiro/upstream/commit/492447be724ec903e5fdb5b1591dc31df6863a6b). Includes the untagged integrated v0.18.3 [case-write and exact-payload repair](changes/v0.18.3.md). New opt-in experimental A/P routes and the publication-history/approval evidence loop introduce independent workflow changes, justifying MINOR under VERSIONING.md. No tag or GitHub Release is implied; publication requires separate exact owner authorization.

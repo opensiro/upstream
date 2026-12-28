@@ -16,7 +16,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
-from aggregate import APIError, GitHub, api, REPOSITORY
+from aggregate import APIError, GitHub, ID, REPOSITORY, api, check_contribution, read_file
 from gh_readonly_transport import GhReadOnlyTransport, DISCUSSION_QUERY, DISCUSSION_SEARCH_QUERY
 from source_revision import is_source_revision
 from roadmap_view import roadmap_view, read_text
@@ -458,6 +458,13 @@ def provider_observation(client, publication, observed_at, expected_author=None,
             or (kind.endswith("issue") and d.get("pull_request"))):
             raise ValueError("malformed original provider response")
         if kind.endswith("pr"):
+            if "renamed_repository_id" in publication:
+                parent = (d.get("base") or {}).get("repo") or {}
+                if (type(parent.get("id")) is not int or parent["id"] != publication["renamed_repository_id"]
+                        or parent.get("full_name") != publication["repository"]
+                        or parent.get("private") is not False
+                        or d.get("html_url") != publication["url"] or d.get("number") != publication["number"]):
+                    raise ValueError("renamed PR identity unverified")
             status = "MERGED" if d.get("merged_at") else "OPEN" if d.get("state") == "open" else "CLOSED_UNMERGED" if d.get("state") == "closed" else None
         else:
             status = "OPEN" if d.get("state") == "open" else "CLOSED" if d.get("state") == "closed" else None
@@ -491,8 +498,33 @@ def provider_observation(client, publication, observed_at, expected_author=None,
     return result
 
 
+def _contribution_pr(client, item, original, fork, head):
+    """Legacy contribution publication without a Roadmap case affiliation."""
+    ident = item.get("contribution_id")
+    urls = item.get("evidence_urls")
+    if (type(item.get("schema_version")) is not int or item["schema_version"] != 1
+            or not isinstance(ident, str) or not ID.fullmatch(ident) or not isinstance(urls, list)
+            or any(not isinstance(url, str) for url in urls)
+            or item.get("original_repository", original) != original
+            or item.get("working_fork", fork) != fork
+            or any(k.endswith(("_issue_url", "_pr_url", "_discussion_url")) for k in item)):
+        raise ValueError("ambiguous contribution event")
+    pr_urls = [url for url in urls if "/pull/" in url]
+    candidate = parse_url(pr_urls[0], original, fork) if len(pr_urls) == 1 else None
+    if not candidate or candidate["kind"] != "original_pr":
+        raise ValueError("contribution event requires one original PR")
+    path = f".opensiro/contributions/{ident}.json"
+    record, blob = read_file(client, fork, path, head)
+    if (not isinstance(blob, str) or not re.fullmatch(r"[a-f0-9]{40}", blob)
+            or record.get("working_fork", fork) != fork
+            or not isinstance(record.get("original_repository"), str)
+            or candidate["url"] not in check_contribution(record, path, original)):
+        raise ValueError("published PR missing from pinned contribution")
+    return dict(candidate, contribution_id=ident, contribution_blob_sha=blob)
+
+
 def read_publications(client, roadmap, observed_at, live=True):
-    """Reuse roadmap_view's verified current case scope; consume only case-owned proofs."""
+    """Use verified fork scope and keep each action with its evidenced owner."""
     coverage = {"cases_seen": len(roadmap["cases"]), "events_seen": 0,
                 "publications_found": 0, "provider_unverified": 0,
                 "errors": roadmap["coverage"]["errors"], "scan_complete": False}
@@ -552,6 +584,12 @@ def read_publications(client, roadmap, observed_at, live=True):
                     continue
                 if item.get("case_id") and item["case_id"] != case_id:
                     continue
+                if ("case_id" not in item and item.get("kind") == "PUBLICATION"
+                        and item.get("decision") == "EXTERNAL_PR_PUBLISHED"):
+                    action = _contribution_pr(client, item, original, fork, head)
+                    found.append((action, "CONTRIBUTION_EVENT",
+                                  f"https://github.com/{fork}/blob/{head}/{path}", item))
+                    continue
                 # An old event without case_id belongs only to a single matching
                 # case; otherwise do not attribute it to a random case.
                 same_fork_cases = [c for c in roadmap["cases"] if c["working_fork"] == fork]
@@ -562,13 +600,16 @@ def read_publications(client, roadmap, observed_at, live=True):
                 for p in event_urls(item, original, fork):
                     found.append((p, "EVENT", f"https://github.com/{fork}/blob/{head}/{path}", item))
             for p, provenance, source_url, event in found:
-                unique = (fork.lower(), case_id, p["url"].lower())
+                owner_case = None if provenance == "CONTRIBUTION_EVENT" else case_id
+                unique = (fork.lower(), owner_case, p["url"].lower())
                 existing = records.get(unique)
+                if existing and existing.get("contribution_id") != p.get("contribution_id"):
+                    raise ValueError("conflicting publication ownership")
                 if existing is None:
                     expected_body = event.get("body_sha256") if event else None
                     expected_title = event.get("title_sha256") if event else None
                     records[unique] = {**p, "working_fork": fork, "original_repository": original,
-                                       "case_id": case_id, "meta_head_sha": head,
+                                       "case_id": owner_case, "meta_head_sha": head,
                                        "provenance": [source_url],
                                        "evidence_types": [provenance],
                                        "expected_title_sha256": expected_title,
@@ -590,7 +631,7 @@ def read_publications(client, roadmap, observed_at, live=True):
         except (APIError, ValueError, TypeError, KeyError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             coverage["errors"] += 1
             warnings.append(f"{fork}/{case_id}: publication readback incomplete: {exc}")
-    records = sorted(records.values(), key=lambda x: (x["repository"].lower(), x["kind"], x["number"], x["case_id"]))
+    records = sorted(records.values(), key=lambda x: (x["repository"].lower(), x["kind"], x["number"], x["case_id"] or ""))
     coverage["publications_found"] = len(records)
     for item in records:
         item["provider"] = (provider_observation(client, item, observed_at,
@@ -760,13 +801,25 @@ def evaluate(report, original, case_id, title, target_kind="original_issue",
             "permits_automatic_publication": False,
             "history_complete": False}
 
-def merge_archive(client, records, coverage, warnings, original, observed_at, live):
-    archived, scope = discover_archive(client, original)
+def merge_archive(client, records, coverage, warnings, original, observed_at, live,
+                  verified_renames=None):
+    archived, scope = discover_archive(client, original, verified_renames)
     by_url = {p["url"].casefold(): p for p in records}
+    unmatched = 0
     for item in archived:
         key = item["url"].casefold()
         if key in by_url:
             present = by_url[key]
+            if "renamed_repository_id" in item:
+                # A second receipt may describe the same action under its new
+                # name. Preserve the redirect without dropping existing hashes.
+                present["renamed_repository_id"] = item["renamed_repository_id"]
+                present["recorded_urls"] = item["recorded_urls"]
+                if live:
+                    present["provider"] = provider_observation(
+                        client, present, observed_at, expected_author="xLagerFeuer",
+                        expected_title_hash=present.get("expected_title_sha256"),
+                        expected_body_hash=present.get("expected_body_sha256"))
             present["provenance"] = sorted(set(present["provenance"] + item["provenance"]))
             present["evidence_types"] = sorted(set(present["evidence_types"] + ["LEGACY_ARCHIVE"]))
             continue
@@ -774,9 +827,12 @@ def merge_archive(client, records, coverage, warnings, original, observed_at, li
                                 expected_author="xLagerFeuer") if live else
                             {"status": "UNVERIFIED", "reason": "LIVE_READBACK_DISABLED",
                              "observed_at": observed_at})
+        # A pinned contribution can also have no Roadmap case. Count only
+        # records actually added by this archive pass.
+        unmatched += 1
         records.append(item)
     scope["candidate_records"] = len(archived)
-    scope["unmatched_records"] = sum(p["case_id"] is None for p in records)
+    scope["unmatched_records"] = unmatched
     coverage["publications_found"] = len(records)
     coverage["provider_unverified"] = sum(p["provider"]["status"] == "UNVERIFIED" for p in records)
     coverage["archive"] = scope
@@ -798,7 +854,7 @@ def publication_history(client, requested=None, candidate_original=None,
     records, coverage, warnings = read_publications(client, roadmap, now, live=live)
     if include_archive:
         records = merge_archive(client, records, coverage, warnings,
-                                candidate_original, now, live)
+                                candidate_original, now, live, roadmap.get("verified_renames"))
     else:
         coverage["archive"] = {"status": "NOT_REQUESTED", "historical_inventory_complete": False}
     report = {"generated_at": now, "scope": roadmap["scope"],
